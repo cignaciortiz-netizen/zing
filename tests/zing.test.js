@@ -1,0 +1,113 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { detectPitch } from '../js/pitch.js';
+import { centsOff, midiToFreq, noteName } from '../js/music.js';
+import { scoreNote, starsFor } from '../js/scoring.js';
+import { LEVELS, buildNotes } from '../js/levels.js';
+import {
+  freshState, recordSession, streak, isUnlocked, noteStats, hardestNotes, sanitize, rankFor,
+} from '../js/progress.js';
+
+const tone = (freq, rate = 48000, harmonics = [1]) => Float32Array.from({ length: 2048 }, (_, i) =>
+  harmonics.reduce((s, a, k) => s + a * 0.3 * Math.sin((2 * Math.PI * freq * (k + 1) * i) / rate), 0));
+
+test('detecta el tono dentro de 5 cents, de grave a agudo', () => {
+  for (const rate of [44100, 48000]) {
+    for (const f of [82.4, 130.8, 220, 440, 880]) {
+      const p = detectPitch(tone(f, rate), rate);
+      assert.ok(p, `${f} Hz`);
+      assert.ok(Math.abs(1200 * Math.log2(p.freq / f)) < 5, `${f} -> ${p.freq}`);
+    }
+  }
+});
+
+test('no confunde la octava cuando los armónicos son fuertes', () => {
+  const p = detectPitch(tone(196, 48000, [0.5, 1, 0.7]), 48000);
+  assert.ok(Math.abs(p.freq - 196) < 1, String(p.freq));
+});
+
+test('silencio y ruido no cuentan como nota', () => {
+  assert.equal(detectPitch(new Float32Array(2048), 48000), null);
+  let seed = 1;
+  const noise = Float32Array.from({ length: 2048 }, () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5));
+  assert.equal(detectPitch(noise, 48000), null);
+});
+
+test('nombres y cents', () => {
+  assert.equal(noteName(60), 'Do4');
+  assert.equal(noteName(69), 'La4');
+  assert.ok(Math.abs(centsOff(midiToFreq(57), 69)) < 0.01);
+  assert.ok(Math.abs(centsOff(midiToFreq(57), 69, false) + 1200) < 0.01);
+});
+
+test('puntaje: afinado alto, desafinado bajo, sin voz cero', () => {
+  assert.equal(scoreNote(Array(40).fill(3), 30).score, 100);
+  assert.equal(scoreNote(Array(40).fill(150), 30).score, 0);
+  assert.equal(scoreNote(Array(40).fill(-40), 30).bias, -40);
+  assert.equal(scoreNote([], 30).voiced, false);
+  assert.deepEqual([59, 60, 75, 88].map(starsFor), [0, 1, 2, 3]);
+});
+
+test('las notas de cada nivel caben en un rango de al menos una octava', () => {
+  const range = { low: 48, high: 62 };
+  for (const level of LEVELS) {
+    for (let i = 0; i < 50; i++) {
+      const notes = buildNotes(level, range);
+      assert.ok(notes.length >= 5);
+      assert.ok(notes.every((n) => n >= range.low && n <= range.high), `nivel ${level.id}: ${notes}`);
+    }
+  }
+});
+
+const result = (midi, score) => ({ midi, score, voiced: true, bias: 0 });
+const day = (d) => new Date(2026, 2, d, 12);
+
+test('pasar un nivel da estrellas, XP y desbloquea el siguiente', () => {
+  const s = freshState();
+  assert.equal(isUnlocked(s, 2), false);
+  const out = recordSession(s, 1, [result(60, 80), result(60, 80)], day(1));
+  assert.equal(out.stars, 2);
+  assert.equal(out.unlocked, 2);
+  assert.equal(out.xp, 16 + 40);
+  assert.equal(isUnlocked(s, 2), true);
+  // Repetir peor no quita estrellas.
+  recordSession(s, 1, [result(60, 10)], day(1));
+  assert.equal(s.stars[1], 2);
+});
+
+test('una sesión sin voz no registra nada', () => {
+  const s = freshState();
+  recordSession(s, 1, [{ midi: 60, score: 0, voiced: false, bias: 0 }]);
+  assert.deepEqual(s, freshState());
+});
+
+test('racha de días seguidos', () => {
+  const s = freshState();
+  for (const d of [1, 2, 3]) recordSession(s, 1, [result(60, 70)], day(d));
+  assert.equal(streak(s, '2026-03-03'), 3);
+  assert.equal(streak(s, '2026-03-04'), 3);
+  assert.equal(streak(s, '2026-03-05'), 0);
+});
+
+test('notas difíciles y mejora por nota', () => {
+  const s = freshState();
+  for (let i = 0; i < 5; i++) recordSession(s, 0, [result(60, 40), result(64, 95)], day(1));
+  for (let i = 0; i < 5; i++) recordSession(s, 0, [result(60, 70)], day(2));
+  assert.equal(hardestNotes(s)[0].midi, 60);
+  assert.equal(noteStats(s).find((n) => n.midi === 60).change, 30);
+  assert.equal(noteStats(s).find((n) => n.midi === 64).change, null);
+});
+
+test('el respaldo sobrevive ida y vuelta y descarta basura', () => {
+  const s = freshState();
+  s.range = { low: 48, high: 64 };
+  recordSession(s, 1, [result(60, 90)], day(1));
+  assert.deepEqual(sanitize(JSON.parse(JSON.stringify(s))), s);
+  const bad = sanitize({ xp: 'x', notes: { a: {}, 60: null }, history: [null, { day: 1 }], stars: { 1: 9 } });
+  assert.deepEqual(bad, freshState());
+});
+
+test('los rangos suben con la XP', () => {
+  assert.equal(rankFor(0).level, 1);
+  assert.equal(rankFor(100).level, 2);
+});

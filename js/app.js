@@ -1,0 +1,496 @@
+import { openMic, closeMic, readPitch, playNote } from './audio.js';
+import { centsOff, freqToMidi, noteName } from './music.js';
+import { LEVELS, getLevel, buildNotes } from './levels.js';
+import { scoreNote } from './scoring.js';
+import {
+  freshState, sanitize, recordSession, rankFor, streak, sungToday, isUnlocked,
+  noteStats, hardestNotes, ACHIEVEMENTS, DAILY_GOAL,
+} from './progress.js';
+
+const KEY = 'zing-state';
+const main = document.querySelector('main');
+const nav = document.querySelector('nav');
+const hud = document.querySelector('header');
+
+let state = load();
+let run = 0; // cada pantalla nueva invalida los bucles de audio de la anterior
+
+function load() {
+  try {
+    return sanitize(JSON.parse(localStorage.getItem(KEY)));
+  } catch {
+    return freshState();
+  }
+}
+const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+
+/** Crea un elemento: el('button.btn', {onclick}, 'texto', hijo) */
+function el(spec, props = {}, ...children) {
+  const [tag, ...classes] = spec.split('.');
+  const node = document.createElement(tag || 'div');
+  if (classes.length) node.className = classes.join(' ');
+  for (const [k, v] of Object.entries(props)) {
+    if (k in node) node[k] = v;
+    else node.setAttribute(k, v);
+  }
+  node.append(...children.flat().filter((c) => c !== null && c !== false && c !== undefined));
+  return node;
+}
+
+const button = (label, onclick, cls = '') => el(`button.btn${cls}`, { type: 'button', onclick }, label);
+const scoreColor = (score) => `hsl(${Math.round(score * 1.2)} 75% 55%)`;
+const bar = (ratio) => el('div.bar', {}, el('i', { style: `width:${Math.min(100, ratio * 100)}%` }));
+const starText = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
+
+function renderHud() {
+  const rank = rankFor(state.xp);
+  hud.replaceChildren(
+    el('div.brand', {}, 'Zing'),
+    el('div.rank', {}, el('small', {}, `Nv ${rank.level} · ${rank.title} · ${state.xp} XP`), bar(rank.into / rank.need)),
+    el('div.streak', { title: 'Días seguidos' }, `🔥 ${streak(state)}`),
+  );
+}
+
+function show(tab, ...content) {
+  run++;
+  renderHud();
+  nav.hidden = tab === null;
+  for (const b of nav.children) b.classList.toggle('on', b.dataset.tab === tab);
+  main.replaceChildren(...content.flat().filter(Boolean));
+  window.scrollTo(0, 0);
+}
+
+async function ensureMic() {
+  try {
+    await openMic();
+    return true;
+  } catch (err) {
+    alert(err.name === 'NotAllowedError'
+      ? 'Zing necesita tu micrófono. Actívalo en los permisos del navegador y vuelve a intentar.'
+      : `No pude abrir el micrófono (${err.name}). Usa Chrome, Safari o Firefox en una página https.`);
+    return false;
+  }
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const frame = () => new Promise((r) => requestAnimationFrame(r));
+
+/* ---------- Camino de niveles ---------- */
+
+function levelsScreen() {
+  closeMic();
+  const today = sungToday(state);
+  const hard = hardestNotes(state);
+  show('levels',
+    !state.range && el('div.card.cta', {},
+      el('h2', {}, 'Antes de empezar'),
+      el('p', {}, 'Midamos tu rango para que los ejercicios queden cómodos para tu voz. Son 10 segundos.'),
+      button('Medir mi voz', calibrate, '.primary'),
+    ),
+    el('div.card', {},
+      el('div.row', {}, el('strong', {}, 'Meta de hoy'), el('span', {}, `${Math.min(today, DAILY_GOAL)}/${DAILY_GOAL} notas${today >= DAILY_GOAL ? ' ✅' : ''}`)),
+      bar(today / DAILY_GOAL),
+    ),
+    hard.length > 0 && el('div.card', {},
+      el('strong', {}, 'Refuerzo'),
+      el('p', {}, `Tus notas más difíciles: ${hard.map((n) => noteName(n.midi)).join(', ')}`),
+      button('Entrenarlas', () => play(0), '.primary'),
+    ),
+    el('ol.path', {}, LEVELS.map((l) => {
+      const open = isUnlocked(state, l.id);
+      return el(`li${open ? '' : '.locked'}`, {},
+        el('button.node', { type: 'button', disabled: !open, onclick: () => play(l.id), 'aria-label': `Nivel ${l.id}: ${l.name}` }, open ? l.icon : '🔒'),
+        el('div', {},
+          el('strong', {}, `${l.id}. ${l.name}`),
+          el('p', {}, l.desc),
+          el('span.stars', {}, starText(state.stars[l.id] ?? 0)),
+        ),
+      );
+    })),
+  );
+}
+
+/* ---------- Ejercicio ---------- */
+
+function reinforcementLevel() {
+  const notes = hardestNotes(state).map((n) => n.midi);
+  return {
+    id: 0, name: 'Refuerzo', tolerance: 40, hold: 1.8,
+    notes: [...notes, ...notes, ...notes].slice(0, 9),
+  };
+}
+
+async function play(levelId) {
+  if (!state.range) return calibrate();
+  if (!(await ensureMic())) return;
+
+  const level = levelId ? getLevel(levelId) : reinforcementLevel();
+  const notes = level.notes ?? buildNotes(level, state.range);
+  const results = [];
+
+  const title = el('h2', {}, level.name);
+  const progress = bar(0);
+  const big = el('div.bignote', {}, '…');
+  const status = el('p.status', { role: 'status' }, 'Prepárate');
+  const canvas = el('canvas', { width: 600, height: 240 });
+  const holdBar = bar(0);
+  const dots = el('div.dots', {}, notes.map((n) => el('span', { title: noteName(n) })));
+  let skip = false, replay = false;
+
+  show(null,
+    el('div.row', {}, button('✕ Salir', levelsScreen), el('span', {}, `Margen ±${level.tolerance} cents`)),
+    title, progress, big, status, canvas, holdBar, dots,
+    el('div.row', {}, button('🔊 Repetir nota', () => (replay = true)), button('Saltar ›', () => (skip = true))),
+  );
+  const mine = run;
+
+  for (let i = 0; i < notes.length; i++) {
+    const midi = notes[i];
+    let samples = [];
+    skip = false;
+    progress.firstChild.style.width = `${(i / notes.length) * 100}%`;
+    big.textContent = noteName(midi);
+    big.style.color = '';
+
+    do {
+      replay = false;
+      samples = [];
+      holdBar.firstChild.style.width = '0';
+      draw(canvas, [], level.tolerance);
+      status.textContent = '👂 Escucha…';
+      playNote(midi, 1.1);
+      await sleep(1300); // no medir mientras suena la referencia
+      if (mine !== run) return;
+
+      status.textContent = '🎤 ¡Canta y sostén!';
+      const trace = [];
+      let voiced = 0, total = 0, last = performance.now();
+      while (voiced < level.hold && total < level.hold + 5 && !skip && !replay) {
+        await frame();
+        if (mine !== run) return;
+        const now = performance.now();
+        const dt = Math.min(0.05, (now - last) / 1000);
+        last = now;
+        total += dt;
+
+        const p = readPitch();
+        if (p) {
+          const cents = centsOff(p.freq, midi, state.anyOctave);
+          voiced += dt;
+          // El primer cuarto de segundo es el ataque: no se puntúa.
+          if (voiced > 0.25) samples.push(cents);
+          trace.push(cents);
+          status.textContent = Math.abs(cents) <= level.tolerance ? '✨ ¡Afinado!' : cents > 0 ? '⬇️ Baja un poco' : '⬆️ Sube un poco';
+        } else {
+          trace.push(null);
+        }
+        draw(canvas, trace, level.tolerance);
+        holdBar.firstChild.style.width = `${Math.min(1, voiced / level.hold) * 100}%`;
+      }
+    } while (replay);
+
+    const r = { midi, ...scoreNote(samples, level.tolerance) };
+    results.push(r);
+    dots.children[i].style.background = r.voiced ? scoreColor(r.score) : '#555';
+    big.style.color = r.voiced ? scoreColor(r.score) : '';
+    status.textContent = r.voiced ? `${r.score} puntos` : 'No te escuché';
+    await sleep(700);
+    if (mine !== run) return;
+  }
+
+  const summary = recordSession(state, level.id, results);
+  save();
+  resultScreen(level, results, summary);
+}
+
+/** Dibuja la traza de la voz; la franja verde es la zona afinada. */
+function draw(canvas, trace, tolerance) {
+  const g = canvas.getContext('2d');
+  const { width: w, height: h } = canvas;
+  const span = 150; // cents visibles hacia arriba y abajo
+  const y = (c) => h / 2 - (Math.max(-span, Math.min(span, c)) / span) * (h / 2 - 8);
+
+  g.clearRect(0, 0, w, h);
+  g.fillStyle = 'rgba(62, 214, 140, .18)';
+  g.fillRect(0, y(tolerance), w, y(-tolerance) - y(tolerance));
+  g.strokeStyle = 'rgba(62, 214, 140, .8)';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(0, h / 2);
+  g.lineTo(w, h / 2);
+  g.stroke();
+
+  const visible = trace.slice(-150);
+  g.lineWidth = 5;
+  g.lineCap = 'round';
+  for (let i = 1; i < visible.length; i++) {
+    const a = visible[i - 1], b = visible[i];
+    if (a === null || b === null) continue;
+    g.strokeStyle = Math.abs(b) <= tolerance ? '#3ed68c' : '#ffb454';
+    g.beginPath();
+    g.moveTo(((i - 1) / 150) * w, y(a));
+    g.lineTo((i / 150) * w, y(b));
+    g.stroke();
+  }
+}
+
+function resultScreen(level, results, summary) {
+  closeMic();
+  const sung = results.filter((r) => r.voiced);
+  const bias = sung.length ? sung.reduce((a, r) => a + r.bias, 0) / sung.length : 0;
+  let advice = 'No escuché tu voz. Acércate al micrófono y canta con un “aaa” firme.';
+  if (sung.length) {
+    advice = Math.abs(bias) < 10 ? 'Buen centro: no te vas ni agudo ni grave.'
+      : bias > 0 ? 'Tiendes a irte agudo: relaja y apunta un poquito más abajo.'
+        : 'Tiendes a quedarte grave: apoya con más aire y apunta un poquito más arriba.';
+  }
+
+  show(null,
+    el('div.card.center', {},
+      el('h2', {}, level.name),
+      level.id > 0 && el('div.bigstars', {}, starText(summary.stars)),
+      el('div.bignote', { style: `color:${scoreColor(summary.score)}` }, String(summary.score)),
+      el('p', {}, `+${summary.xp} XP`),
+      el('p', {}, advice),
+      summary.unlocked && el('p.unlock', {}, `🔓 Desbloqueaste: ${getLevel(summary.unlocked).name}`),
+      summary.achievements.map((a) => el('p.unlock', {}, `${a.icon} Logro: ${a.name}`)),
+      level.id > 0 && summary.stars === 0 && el('p', {}, 'Necesitas 60 puntos para pasar. ¡Otra vez!'),
+    ),
+    el('div.card', {}, results.map((r) => el('div.row', {},
+      el('strong', {}, noteName(r.midi)),
+      el('span', {}, r.voiced ? `${r.bias > 0 ? '+' : ''}${r.bias} cents` : 'sin voz'),
+      el('span', { style: `color:${scoreColor(r.score)}` }, String(r.score)),
+    ))),
+    el('div.row', {}, button('Repetir', () => play(level.id)), button('Continuar', levelsScreen, '.primary')),
+  );
+}
+
+/* ---------- Calibración del rango ---------- */
+
+async function calibrate() {
+  const status = el('p.status', { role: 'status' }, 'Vamos a medir tu nota más grave y la más aguda que cantes cómodo, sin forzar.');
+  const big = el('div.bignote', {}, '🎙️');
+  const progress = bar(0);
+  const go = button('Empezar', start, '.primary');
+  show(null, el('div.row', {}, button('✕ Salir', levelsScreen)), el('div.card.center', {}, el('h2', {}, 'Tu rango vocal'), status, big, progress, go),
+    el('div.card', {}, el('p', {}, '¿Prefieres no medirlo? Elige uno aproximado:'),
+      el('div.row', {},
+        button('Grave', () => setRange(43, 60)),
+        button('Media', () => setRange(50, 67)),
+        button('Aguda', () => setRange(57, 74)),
+      )));
+  const mine = run;
+
+  async function capture(message) {
+    status.textContent = message;
+    const heard = [];
+    let voiced = 0, last = performance.now();
+    while (voiced < 2.5) {
+      await frame();
+      if (mine !== run) return null;
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const p = readPitch();
+      if (p) {
+        voiced += dt;
+        const midi = freqToMidi(p.freq);
+        heard.push(midi);
+        big.textContent = noteName(midi);
+      }
+      progress.firstChild.style.width = `${Math.min(1, voiced / 2.5) * 100}%`;
+    }
+    heard.sort((a, b) => a - b);
+    return Math.round(heard[heard.length >> 1]);
+  }
+
+  async function start() {
+    if (!(await ensureMic())) return;
+    go.hidden = true;
+    const low = await capture('Canta tu nota más GRAVE cómoda: “aaa”');
+    if (low === null) return;
+    status.textContent = `Grave: ${noteName(low)} ✅ Respira…`;
+    await sleep(1500);
+    if (mine !== run) return;
+    const high = await capture('Ahora tu nota más AGUDA cómoda: “aaa”');
+    if (high === null) return;
+    setRange(Math.min(low, high), Math.max(low, high));
+  }
+}
+
+function setRange(low, high) {
+  // Mínimo una quinta, para que haya notas distintas que practicar.
+  const missing = Math.max(0, 7 - (high - low));
+  state.range = { low: low - Math.floor(missing / 2), high: high + Math.ceil(missing / 2) };
+  save();
+  levelsScreen();
+}
+
+/* ---------- Afinador libre ---------- */
+
+async function tunerScreen() {
+  const big = el('div.bignote.huge', {}, '—');
+  const status = el('p.status', {}, 'Canta cualquier nota');
+  const canvas = el('canvas', { width: 600, height: 240 });
+  const start = button('Activar micrófono', listen, '.primary');
+  show('tuner', el('div.card.center', {}, el('h2', {}, 'Afinador libre'), big, status, canvas, start,
+    el('p', {}, 'Aquí no se guarda nada: es para explorar tu voz.')));
+  const mine = run;
+
+  async function listen() {
+    if (!(await ensureMic())) return;
+    start.hidden = true;
+    const trace = [];
+    while (mine === run) {
+      await frame();
+      const p = readPitch();
+      if (p) {
+        const nearest = Math.round(freqToMidi(p.freq));
+        const cents = centsOff(p.freq, nearest, false);
+        big.textContent = noteName(nearest);
+        big.style.color = Math.abs(cents) <= 20 ? '#3ed68c' : '#ffb454';
+        status.textContent = `${p.freq.toFixed(1)} Hz · ${cents >= 0 ? '+' : ''}${Math.round(cents)} cents`;
+        trace.push(cents);
+      } else {
+        trace.push(null);
+      }
+      if (trace.length > 150) trace.shift();
+      draw(canvas, trace, 20);
+    }
+  }
+}
+
+/* ---------- Progreso ---------- */
+
+function chart(history) {
+  const data = history.slice(-30).map((h) => h.score);
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 300 110');
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', `Puntaje de tus últimas ${data.length} sesiones`);
+  const x = (i) => 24 + (data.length === 1 ? 135 : (i / (data.length - 1)) * 270);
+  const y = (v) => 100 - v * 0.92;
+  const add = (tag, attrs, text) => {
+    const n = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    if (text) n.textContent = text;
+    svg.append(n);
+  };
+  for (const v of [0, 50, 100]) {
+    add('line', { x1: 24, x2: 294, y1: y(v), y2: y(v), class: 'grid' });
+    add('text', { x: 0, y: y(v) + 3 }, String(v));
+  }
+  add('polyline', { points: data.map((v, i) => `${x(i)},${y(v)}`).join(' '), class: 'line' });
+  data.forEach((v, i) => add('circle', { cx: x(i), cy: y(v), r: 2.5, fill: scoreColor(v) }));
+  return svg;
+}
+
+function statsScreen() {
+  closeMic();
+  const stats = noteStats(state);
+  if (!stats.length) {
+    return show('stats', el('div.card.center', {}, el('h2', {}, 'Tu progreso'), el('p', {}, 'Completa un nivel y aquí verás cómo va tu voz.')));
+  }
+
+  const ranked = stats.filter((s) => s.count >= 2).sort((a, b) => b.score - a.score);
+  const half = Math.min(3, Math.floor(ranked.length / 2));
+  const list = (title, items) => el('div.card', {}, el('strong', {}, title),
+    items.length
+      ? items.map((s) => el('div.row', {}, el('span', {}, noteName(s.midi)), el('span', { style: `color:${scoreColor(s.score)}` }, `${s.score}`)))
+      : el('p', {}, 'Faltan datos.'));
+
+  const sessions = state.history;
+  const window_ = Math.min(5, Math.floor(sessions.length / 2));
+  const mean = (a) => a.reduce((t, h) => t + h.score, 0) / a.length;
+  const delta = window_ ? Math.round(mean(sessions.slice(-window_)) - mean(sessions.slice(0, window_))) : null;
+
+  show('stats',
+    el('div.card', {},
+      el('strong', {}, 'Puntaje por sesión'),
+      chart(sessions),
+      el('p', {}, delta === null
+        ? 'Con 2 sesiones o más comparo tu avance.'
+        : `Tus últimas ${window_} sesiones vs. las primeras ${window_}: ${delta >= 0 ? '📈 +' : '📉 '}${delta} puntos.`),
+    ),
+    el('div.two', {}, list('💪 Te salen mejor', ranked.slice(0, half)), list('🧗 Te cuestan más', ranked.slice(ranked.length - half).reverse())),
+    el('div.card', {},
+      el('strong', {}, 'Mapa de tu voz (de grave a agudo)'),
+      el('div.heat', {}, stats.map((s) => el('div', { style: `background:${scoreColor(s.score)}` }, el('b', {}, noteName(s.midi)), el('span', {}, String(s.score))))),
+    ),
+    el('div.card', {},
+      el('strong', {}, 'Detalle por nota'),
+      el('table', {},
+        el('thead', {}, el('tr', {}, ['Nota', 'Intentos', 'Puntaje', 'Tendencia', 'Mejora'].map((t) => el('th', {}, t)))),
+        el('tbody', {}, stats.map((s) => el('tr', {},
+          el('td', {}, noteName(s.midi)),
+          el('td', {}, String(s.count)),
+          el('td', {}, String(s.score)),
+          el('td', {}, Math.abs(s.bias) < 10 ? 'centrada' : s.bias > 0 ? `aguda +${s.bias}` : `grave ${s.bias}`),
+          el('td', {}, s.change === null ? '—' : `${s.change >= 0 ? '+' : ''}${s.change}`),
+        ))),
+      ),
+      el('p', {}, '“Mejora” compara tus últimos 5 intentos con los primeros 5 (desde 10 intentos).'),
+    ),
+  );
+}
+
+/* ---------- Perfil ---------- */
+
+function profileScreen() {
+  closeMic();
+  const file = el('input', { type: 'file', accept: 'application/json', hidden: true, onchange: importBackup });
+
+  async function importBackup() {
+    try {
+      const raw = JSON.parse(await file.files[0].text());
+      if (raw?.version !== 1) throw new Error('formato');
+      if (!confirm('Esto reemplaza tu progreso actual por el del respaldo. ¿Continuar?')) return;
+      state = sanitize(raw);
+      save();
+      profileScreen();
+    } catch {
+      alert('Ese archivo no es un respaldo de Zing.');
+    }
+  }
+
+  function exportBackup() {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(state)], { type: 'application/json' }));
+    el('a', { href: url, download: 'zing-respaldo.json' }).click();
+    URL.revokeObjectURL(url);
+  }
+
+  show('profile',
+    el('div.card', {},
+      el('strong', {}, 'Logros'),
+      el('div.badges', {}, ACHIEVEMENTS.map((a) => el(`div${state.achievements[a.id] ? '' : '.locked'}`, {},
+        el('b', {}, a.icon), el('span', {}, a.name), el('small', {}, a.desc)))),
+    ),
+    el('div.card', {},
+      el('strong', {}, 'Tu rango'),
+      el('p', {}, state.range ? `${noteName(state.range.low)} a ${noteName(state.range.high)}` : 'Sin medir'),
+      button('Medir de nuevo', calibrate),
+    ),
+    el('div.card', {},
+      el('label.row', {}, 'Aceptar la nota en otra octava',
+        el('input', { type: 'checkbox', checked: state.anyOctave, onchange: (e) => { state.anyOctave = e.target.checked; save(); } })),
+    ),
+    el('div.card', {},
+      el('strong', {}, 'Tus datos'),
+      el('p', {}, 'Todo se guarda solo en este navegador. Tu audio no se graba ni se envía a ninguna parte.'),
+      el('div.row', {}, button('Exportar respaldo', exportBackup), button('Importar', () => file.click()), file),
+      button('Borrar progreso', () => {
+        if (!confirm('¿Borrar TODO tu progreso? No se puede deshacer.')) return;
+        state = freshState();
+        save();
+        levelsScreen();
+      }, '.danger'),
+    ),
+  );
+}
+
+const screens = { levels: levelsScreen, tuner: tunerScreen, stats: statsScreen, profile: profileScreen };
+for (const b of nav.children) b.onclick = () => { closeMic(); screens[b.dataset.tab](); };
+levelsScreen();
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
