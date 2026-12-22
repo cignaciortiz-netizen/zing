@@ -26,7 +26,7 @@ Web para afinar la voz con ejercicios por niveles. Escucha una nota, cántala, y
 
 1. En el repo: **Settings → Pages**.
 2. En *Build and deployment*, elige **Deploy from a branch**, rama `main`, carpeta `/ (root)`, y **Save**.
-3. En uno o dos minutos queda en `https://TU-USUARIO.github.io/zing/`.
+3. En uno o dos minutos queda en `https://cignaciortiz-netizen.github.io/zing/`.
 
 Con una cuenta gratuita de GitHub, Pages requiere que el repo sea **público**. Tu progreso no está en el repo: se guarda en tu navegador.
 
