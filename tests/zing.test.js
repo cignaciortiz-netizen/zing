@@ -4,7 +4,7 @@ import { createHold, toleranceFor } from '../js/hold.js';
 import { detectPitch } from '../js/pitch.js';
 import { centsOff, midiToFreq, noteName } from '../js/music.js';
 import { scoreNote, starsFor } from '../js/scoring.js';
-import { LEVELS, buildNotes } from '../js/levels.js';
+import { LEVELS, buildNotes, buildPhrases, getLevel } from '../js/levels.js';
 import {
   freshState, recordSession, streak, isUnlocked, noteStats, hardestNotes, sanitize, rankFor,
 } from '../js/progress.js';
@@ -87,6 +87,12 @@ test('Control de voz está abierto y no desbloquea entre secciones', () => {
   assert.equal(isUnlocked(s, 14), false);
   assert.equal(recordSession(s, 13, [result(60, 90)], day(1)).unlocked, 14);
   assert.equal(recordSession(s, 12, [result(60, 90)], day(1)).unlocked, null);
+});
+
+test('el eco agrupa en frases que comparten la base', () => {
+  const phrases = buildPhrases(getLevel(13), { low: 48, high: 64 }, () => 0);
+  assert.deepEqual(phrases, [[48, 50], [48, 52], [48, 53], [48, 55]]);
+  assert.ok(buildPhrases(getLevel(1), { low: 48, high: 64 }).every((p) => p.length === 1));
 });
 
 test('una sesión sin voz no registra nada', () => {

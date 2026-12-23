@@ -1,8 +1,8 @@
 import { openMic, closeMic, readPitch, playNote } from './audio.js';
 import { centsOff, freqToMidi, noteName } from './music.js';
-import { LEVELS, getLevel, buildNotes } from './levels.js';
+import { LEVELS, getLevel, buildPhrases } from './levels.js';
 import { scoreNote, holdScore } from './scoring.js';
-import { createHold, toleranceFor, SECONDS } from './hold.js';
+import { createHold, toleranceFor, SECONDS, PHRASE_SECONDS } from './hold.js';
 import {
   freshState, sanitize, recordSession, rankFor, streak, sungToday, isUnlocked,
   noteStats, hardestNotes, ACHIEVEMENTS, DAILY_GOAL,
@@ -124,13 +124,15 @@ function difficulty() {
   const pick = (key, label, options) => el('label.row', {}, label,
     el('select', {
       onchange: (e) => {
-        state[key] = key === 'seconds' ? Number(e.target.value) : e.target.value;
+        state[key] = key === 'margin' ? e.target.value : Number(e.target.value);
         save();
       },
     }, options.map(([value, text]) => el('option', { value, selected: state[key] === value }, text))));
   return el('div.card', {},
     el('strong', {}, 'Tu exigencia'),
-    pick('seconds', 'Sostener cada nota', SECONDS.map((s) => [s, `${s} segundos`])),
+    track === 'control'
+      ? pick('phraseSeconds', 'Sostener cada nota de la frase', PHRASE_SECONDS.map((s) => [s, `${s} segundos`]))
+      : pick('seconds', 'Sostener cada nota', SECONDS.map((s) => [s, `${s} segundos`])),
     pick('margin', 'Margen de afinación', [['suave', 'Suave'], ['exigente', 'Exigente'], ['experto', 'Experto']]),
     el('p', {}, 'Solo cuenta el tiempo seguido dentro de la zona verde. No avanzas hasta completarlo.'),
   );
@@ -149,14 +151,16 @@ async function play(levelId) {
   if (!(await ensureMic())) return;
 
   const level = levelId ? getLevel(levelId) : reinforcementLevel();
-  const notes = level.notes ?? buildNotes(level, state.range);
+  const phrases = buildPhrases(level, state.range);
+  const notes = phrases.flat();
   const results = [];
 
-  const target = state.seconds;
+  const target = level.echo ? state.phraseSeconds : state.seconds;
   const tolerance = toleranceFor(level.tolerance, state.margin);
   const title = el('h2', {}, level.name);
   const progress = bar(0);
   const big = el('div.bignote', {}, '…');
+  const chips = el('div.phrase');
   const status = el('p.status', { role: 'status' }, 'Prepárate');
   const clock = el('div.clock');
   const canvas = el('canvas', { width: 600, height: 240 });
@@ -166,8 +170,8 @@ async function play(levelId) {
 
   show(null,
     el('div.row', {}, button('✕ Salir', levelsScreen), el('span', {}, `Margen ±${tolerance} cents`)),
-    title, progress, big, status, canvas, clock, holdBar, dots,
-    el('div.row', {}, button('🔊 Repetir nota', () => (replay = true)), button('Saltar ›', () => (skip = true))),
+    title, progress, big, chips, status, canvas, clock, holdBar, dots,
+    el('div.row', {}, button(level.echo ? '🔊 Repetir frase' : '🔊 Repetir nota', () => (replay = true)), button('Saltar ›', () => (skip = true))),
   );
   const mine = run;
 
@@ -176,31 +180,53 @@ async function play(levelId) {
     holdBar.firstChild.style.width = `${Math.min(1, held / target) * 100}%`;
   };
 
-  for (let i = 0; i < notes.length; i++) {
-    const midi = notes[i];
+  /** Marca en la frase la nota que suena o que toca cantar. */
+  const mark = (j) => [...chips.children].forEach((c, k) => c.classList.toggle('on', k === j));
+
+  /** Toca las notas seguidas. Devuelve false si se salió de la pantalla. */
+  async function listenTo(phrase) {
+    const single = phrase.length === 1;
+    status.textContent = single ? '👂 Escucha…' : '👂 Escucha la frase completa…';
+    for (let k = 0; k < phrase.length; k++) {
+      mark(k);
+      big.textContent = noteName(phrase[k]);
+      playNote(phrase[k], single ? 2 : 1.2);
+      await sleep(single ? 2200 : 1300); // no medir mientras suena la referencia
+      if (mine !== run) return false;
+    }
+    return true;
+  }
+
+  let i = 0;
+  for (const phrase of phrases) for (let j = 0; j < phrase.length; j++, i++) {
+    const midi = phrase[j];
+    // Al pasar de una nota a otra dentro de la frase, el deslizamiento no se puntúa.
+    const settle = j ? 0.8 : 0.25;
     const hold = createHold({ target, tolerance });
     const samples = [];
     const trace = [];
     let current = { held: 0, best: 0, done: false };
     skip = false;
-    replay = true; // la primera vez siempre suena la referencia
+    replay = j === 0; // cada frase se escucha antes de cantarla
+    if (j === 0) chips.replaceChildren(...(phrase.length > 1 ? phrase.map((n) => el('span', {}, noteName(n))) : []));
+    mark(j);
     progress.firstChild.style.width = `${(i / notes.length) * 100}%`;
     big.textContent = noteName(midi);
     big.style.color = '';
     draw(canvas, [], tolerance);
     tick(0, 0);
 
-    let voiced = 0, last = 0;
+    let voiced = 0, last = performance.now();
+    if (!replay) status.textContent = '🎤 Sigue con la próxima';
     while (!current.done && !skip) {
       if (replay) {
         replay = false;
         hold.reset();
         tick(0, current.best);
-        status.textContent = '👂 Escucha…';
-        playNote(midi);
-        await sleep(2200); // no medir mientras suena la referencia
-        if (mine !== run) return;
-        status.textContent = '🎤 ¡Canta y sostén!';
+        if (!(await listenTo(phrase))) return;
+        mark(j);
+        big.textContent = noteName(midi);
+        status.textContent = phrase.length > 1 ? `🎤 Tu turno: parte en ${noteName(midi)}` : '🎤 ¡Canta y sostén!';
         last = performance.now();
         continue;
       }
@@ -214,8 +240,8 @@ async function play(levelId) {
       const cents = p ? centsOff(p.freq, midi, state.anyOctave) : null;
       if (p) {
         voiced += dt;
-        // El primer cuarto de segundo es el ataque: no se puntúa.
-        if (voiced > 0.25) samples.push(cents);
+        // El ataque no se puntúa.
+        if (voiced > settle) samples.push(cents);
       }
       current = hold.update(cents, dt);
       trace.push(current.smooth);
@@ -235,7 +261,7 @@ async function play(levelId) {
     dots.children[i].style.background = r.voiced ? scoreColor(r.score) : '#555';
     big.style.color = r.voiced ? scoreColor(r.score) : '';
     status.textContent = current.done ? `✅ ¡Sostenida! ${r.score} puntos` : r.voiced ? `${r.score} puntos` : 'Nota saltada';
-    await sleep(900);
+    await sleep(j < phrase.length - 1 ? 250 : 900);
     if (mine !== run) return;
   }
 

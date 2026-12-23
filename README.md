@@ -5,7 +5,7 @@ Web para afinar la voz con ejercicios por niveles. Escucha una nota, cántala, y
 ## Qué hace
 
 - **12 niveles** que van de sostener una nota a saltos y notas al azar, con margen cada vez más estrecho.
-- **Control de voz**: 5 ejercicios de saltos y medios tonos (Do-Re, Do-Mi, Do-Fa, Do-Sol…), abiertos desde el principio. El patrón parte desde una nota que te acomode.
+- **Control de voz (eco)**: suena una frase (Do-Re), la repites, luego Do-Mi… Seis ejercicios que crecen hasta 5 notas, con saltos y medios tonos. Abiertos desde el principio.
 - **Nota sostenida**: eliges 3, 5, 6 u 8 segundos y el margen (suave, exigente, experto). No avanzas hasta sostenerla afinada ese tiempo seguido (un desliz de menos de 0,35 s se perdona y el vibrato natural se promedia).
 - **Medición en vivo** de la afinación en cents (100 cents = un semitono).
 - **Tu rango vocal**: los ejercicios se acomodan a tu voz.

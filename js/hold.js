@@ -1,6 +1,7 @@
 // Nota sostenida: solo cuenta el tiempo SEGUIDO dentro del margen.
 
 export const SECONDS = [3, 5, 6, 8];
+export const PHRASE_SECONDS = [2, 3, 5, 6];
 export const MARGINS = { suave: 1.3, exigente: 1, experto: 0.7 };
 
 /** Margen final en cents para un nivel según la exigencia elegida. */

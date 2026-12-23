@@ -3,7 +3,7 @@
 
 import { LEVELS, getLevel } from './levels.js';
 import { starsFor } from './scoring.js';
-import { SECONDS, MARGINS } from './hold.js';
+import { SECONDS, PHRASE_SECONDS, MARGINS } from './hold.js';
 
 export const DAILY_GOAL = 20; // notas cantadas por día
 const MAX_HISTORY = 500;
@@ -14,6 +14,7 @@ export const freshState = () => ({
   range: null, // {low, high} en MIDI
   anyOctave: true,
   seconds: 5, // cuánto hay que sostener cada nota
+  phraseSeconds: 3, // lo mismo, dentro de una frase de Control de voz
   margin: 'exigente',
   xp: 0,
   stars: {}, // nivel -> 0..3
@@ -69,7 +70,7 @@ export const ACHIEVEMENTS = [
   { id: 'explorer', icon: '🧭', name: 'Explorador', desc: 'Canta 12 notas distintas.', test: (s) => Object.keys(s.notes).length >= 12 },
   { id: 'half', icon: '🏔️', name: 'Media cumbre', desc: 'Supera el nivel 6.', test: (s) => (s.stars[6] ?? 0) >= 1 },
   { id: 'master', icon: '👑', name: 'Maestría', desc: 'Supera el último nivel.', test: (s) => (s.stars[12] ?? 0) >= 1 },
-  { id: 'control', icon: '🎛️', name: 'Control total', desc: 'Supera Salto y ajuste.', test: (s) => (s.stars[17] ?? 0) >= 1 },
+  { id: 'control', icon: '🎛️', name: 'Control total', desc: 'Supera Salto y ajuste.', test: (s) => (s.stars[18] ?? 0) >= 1 },
 ];
 
 /**
@@ -154,6 +155,7 @@ export function sanitize(raw) {
   }
   s.anyOctave = raw.anyOctave !== false;
   if (SECONDS.includes(raw.seconds)) s.seconds = raw.seconds;
+  if (PHRASE_SECONDS.includes(raw.phraseSeconds)) s.phraseSeconds = raw.phraseSeconds;
   if (Object.hasOwn(MARGINS, raw.margin)) s.margin = raw.margin;
   s.xp = Math.max(0, num(raw.xp));
   for (const l of LEVELS) {

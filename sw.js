@@ -1,5 +1,5 @@
 // Red primero (para recibir actualizaciones) y caché como respaldo sin conexión.
-const CACHE = 'zing-v4';
+const CACHE = 'zing-v5';
 const FILES = ['./', 'index.html', 'css/styles.css', 'icon.svg', 'manifest.webmanifest',
   'js/app.js', 'js/audio.js', 'js/hold.js', 'js/levels.js', 'js/music.js', 'js/pitch.js', 'js/progress.js', 'js/scoring.js'];
 

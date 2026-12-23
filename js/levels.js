@@ -14,17 +14,26 @@ export const LEVELS = [
   { id: 11, track: 'camino', icon: '🎲', name: 'Sorpresa', desc: 'Notas al azar en todo tu rango.', random: 10, tolerance: 18 },
   { id: 12, track: 'camino', icon: '👑', name: 'Maestría', desc: 'Al azar, sostenidas y con margen mínimo.', random: 12, tolerance: 15 },
 
-  // Control de voz: se abre desde el principio.
-  { id: 13, track: 'control', first: true, icon: '🏓', name: 'Ida y vuelta', desc: 'Do-Re, Do-Mi, Do-Fa, Do-Sol: siempre volviendo a la base.', patterns: [[0, 2, 0, 4, 0, 5, 0, 7, 0]], tolerance: 30 },
-  { id: 14, track: 'control', icon: '🤏', name: 'Medios tonos', desc: 'Alejarte medio tono, uno, uno y medio… y volver.', patterns: [[0, 1, 0, 2, 0, 3, 0, 4, 0]], tolerance: 25 },
-  { id: 15, track: 'control', icon: '🐜', name: 'Escalera cromática', desc: 'Subir y bajar solo de a medio tono.', patterns: [[0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0]], tolerance: 25 },
-  { id: 16, track: 'control', icon: '🤸', name: 'Saltos largos', desc: 'Desde la base cada vez más lejos, hasta la octava.', patterns: [[0, 5, 0, 7, 0, 9, 0, 11, 0, 12, 0]], tolerance: 22 },
-  { id: 17, track: 'control', icon: '🧠', name: 'Salto y ajuste', desc: 'Salto grande y enseguida medio tono.', patterns: [[0, 4, 3, 4, 0, 7, 6, 7, 0, 5, 4, 5, 0]], tolerance: 20 },
+  // Control de voz (eco): suena una frase completa y la repites. Se abre desde el principio.
+  { id: 13, track: 'control', echo: true, first: true, icon: '🏓', name: 'Ida y vuelta', desc: 'Frases de 2 notas: Do-Re, Do-Mi, Do-Fa, Do-Sol.', patterns: [[0, 2], [0, 4], [0, 5], [0, 7]], tolerance: 30 },
+  { id: 14, track: 'control', echo: true, icon: '🔁', name: 'Ir y volver', desc: '3 notas: Do-Re-Do, Do-Mi-Do, Do-Fa-Do, Do-Sol-Do.', patterns: [[0, 2, 0], [0, 4, 0], [0, 5, 0], [0, 7, 0]], tolerance: 28 },
+  { id: 15, track: 'control', echo: true, icon: '🤏', name: 'Medios tonos', desc: 'De medio tono en medio tono, alejándote de la base.', patterns: [[0, 1, 0], [0, 2, 1], [0, 3, 2], [0, 4, 3], [0, 1, 2, 1]], tolerance: 25 },
+  { id: 16, track: 'control', echo: true, icon: '🪜', name: 'Frases que crecen', desc: 'Cada frase suma una nota: de 2 hasta 5.', patterns: [[0, 2], [0, 2, 4], [0, 2, 4, 5], [0, 2, 4, 5, 7]], tolerance: 25 },
+  { id: 17, track: 'control', echo: true, icon: '🤸', name: 'Saltos largos', desc: 'Saltos encadenados, hasta la octava.', patterns: [[0, 4, 7], [0, 5, 9], [0, 7, 12], [12, 7, 0], [0, 12, 0]], tolerance: 22 },
+  { id: 18, track: 'control', echo: true, icon: '🧠', name: 'Salto y ajuste', desc: '4 notas: saltos grandes con medios tonos.', patterns: [[0, 4, 3, 4], [0, 7, 6, 7], [0, 5, 4, 0], [0, 12, 11, 12]], tolerance: 20 },
 ];
 
 export const getLevel = (id) => LEVELS.find((l) => l.id === id);
 
 const randInt = (lo, hi, rng) => lo + Math.floor(rng() * (hi - lo + 1));
+
+/** Las notas agrupadas en frases. Fuera del eco, cada nota es su propia frase. */
+export function buildPhrases(level, range, rng = Math.random) {
+  const notes = level.notes ?? buildNotes(level, range, rng);
+  if (!level.echo) return notes.map((n) => [n]);
+  let at = 0;
+  return level.patterns.map((p) => notes.slice(at, (at += p.length)));
+}
 
 /** Devuelve las notas MIDI que hay que cantar, dentro del rango {low, high}. */
 export function buildNotes(level, range, rng = Math.random) {
