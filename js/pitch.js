@@ -8,7 +8,7 @@ const MAX_HZ = 1200;
  * @param {number} sampleRate
  * @returns {{freq: number, clarity: number} | null} null si es silencio o no hay un tono claro
  */
-export function detectPitch(buf, sampleRate, { minRms = 0.01, threshold = 0.15 } = {}) {
+export function detectPitch(buf, sampleRate, { minRms = 0.004, threshold = 0.15 } = {}) {
   const half = buf.length >> 1;
 
   let energy = 0;

@@ -36,22 +36,27 @@ export function readPitch() {
   return detectPitch(buf, ctx.sampleRate);
 }
 
-/** Toca la nota de referencia (fundamental + armónicos suaves). */
-export function playNote(midi, seconds = 1) {
+// Armónicos fuertes: los parlantes de celular casi no reproducen los graves puros.
+const HARMONICS = [1, 0.6, 0.4, 0.25];
+const PEAK = 0.9; // volumen máximo sin saturar (1 es el tope)
+
+/** Toca la nota de referencia. */
+export function playNote(midi, seconds = 2) {
   const ac = context();
   const t = ac.currentTime;
+  const level = PEAK / HARMONICS.reduce((a, b) => a + b);
   const gain = ac.createGain();
   gain.gain.setValueAtTime(0.0001, t);
-  gain.gain.exponentialRampToValueAtTime(0.25, t + 0.04);
-  gain.gain.setValueAtTime(0.25, t + seconds - 0.15);
+  gain.gain.exponentialRampToValueAtTime(level, t + 0.04);
+  gain.gain.setValueAtTime(level, t + seconds - 0.15);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
   gain.connect(ac.destination);
 
-  [[1, 1], [2, 0.3], [3, 0.12]].forEach(([harmonic, level]) => {
+  HARMONICS.forEach((amount, i) => {
     const osc = ac.createOscillator();
     const g = ac.createGain();
-    osc.frequency.value = midiToFreq(midi) * harmonic;
-    g.gain.value = level;
+    osc.frequency.value = midiToFreq(midi) * (i + 1);
+    g.gain.value = amount;
     osc.connect(g).connect(gain);
     osc.start(t);
     osc.stop(t + seconds);

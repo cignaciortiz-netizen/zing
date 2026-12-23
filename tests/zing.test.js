@@ -27,6 +27,11 @@ test('no confunde la octava cuando los armónicos son fuertes', () => {
   assert.ok(Math.abs(p.freq - 196) < 1, String(p.freq));
 });
 
+test('detecta una voz suave', () => {
+  const soft = tone(220).map((v) => v / 30); // volumen cercano a 0,007
+  assert.ok(Math.abs(detectPitch(soft, 48000).freq - 220) < 1);
+});
+
 test('silencio y ruido no cuentan como nota', () => {
   assert.equal(detectPitch(new Float32Array(2048), 48000), null);
   let seed = 1;

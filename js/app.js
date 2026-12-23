@@ -194,8 +194,8 @@ async function play(levelId) {
         hold.reset();
         tick(0, current.best);
         status.textContent = '👂 Escucha…';
-        playNote(midi, 1.1);
-        await sleep(1300); // no medir mientras suena la referencia
+        playNote(midi);
+        await sleep(2200); // no medir mientras suena la referencia
         if (mine !== run) return;
         status.textContent = '🎤 ¡Canta y sostén!';
         last = performance.now();
