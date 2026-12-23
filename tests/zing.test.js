@@ -81,6 +81,14 @@ test('pasar un nivel da estrellas, XP y desbloquea el siguiente', () => {
   assert.equal(s.stars[1], 2);
 });
 
+test('Control de voz está abierto y no desbloquea entre secciones', () => {
+  const s = freshState();
+  assert.equal(isUnlocked(s, 13), true);
+  assert.equal(isUnlocked(s, 14), false);
+  assert.equal(recordSession(s, 13, [result(60, 90)], day(1)).unlocked, 14);
+  assert.equal(recordSession(s, 12, [result(60, 90)], day(1)).unlocked, null);
+});
+
 test('una sesión sin voz no registra nada', () => {
   const s = freshState();
   recordSession(s, 1, [{ midi: 60, score: 0, voiced: false, bias: 0 }]);

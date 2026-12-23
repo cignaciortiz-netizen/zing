@@ -14,6 +14,7 @@ const nav = document.querySelector('nav');
 const hud = document.querySelector('header');
 
 let state = load();
+let track = 'camino'; // sección visible en Niveles
 let run = 0; // cada pantalla nueva invalida los bucles de audio de la anterior
 
 function load() {
@@ -98,12 +99,14 @@ function levelsScreen() {
       el('p', {}, `Tus notas más difíciles: ${hard.map((n) => noteName(n.midi)).join(', ')}`),
       button('Entrenarlas', () => play(0), '.primary'),
     ),
-    el('ol.path', {}, LEVELS.map((l) => {
+    el('div.tracks', {}, [['camino', '🗺️ Camino'], ['control', '🏓 Control de voz']].map(([id, label]) =>
+      button(label, () => { track = id; levelsScreen(); }, track === id ? '.primary' : ''))),
+    el('ol.path', {}, LEVELS.filter((l) => l.track === track).map((l, i) => {
       const open = isUnlocked(state, l.id);
       return el(`li${open ? '' : '.locked'}`, {},
-        el('button.node', { type: 'button', disabled: !open, onclick: () => play(l.id), 'aria-label': `Nivel ${l.id}: ${l.name}` }, open ? l.icon : '🔒'),
+        el('button.node', { type: 'button', disabled: !open, onclick: () => play(l.id), 'aria-label': `Nivel ${i + 1}: ${l.name}` }, open ? l.icon : '🔒'),
         el('div', {},
-          el('strong', {}, `${l.id}. ${l.name}`),
+          el('strong', {}, `${i + 1}. ${l.name}`),
           el('p', {}, l.desc),
           el('span.stars', {}, starText(state.stars[l.id] ?? 0)),
         ),

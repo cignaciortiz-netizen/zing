@@ -1,7 +1,7 @@
 // Estado del jugador: XP, estrellas, racha, logros y estadísticas por nota.
 // Funciones puras sobre un objeto serializable; la app lo guarda en localStorage.
 
-import { LEVELS } from './levels.js';
+import { LEVELS, getLevel } from './levels.js';
 import { starsFor } from './scoring.js';
 import { SECONDS, MARGINS } from './hold.js';
 
@@ -57,7 +57,7 @@ export function rankFor(xp) {
   return { level, title: titles[Math.min(level - 1, titles.length - 1)], into: xp - floor, need };
 }
 
-export const isUnlocked = (state, id) => id === 1 || (state.stars[id - 1] ?? 0) >= 1;
+export const isUnlocked = (state, id) => Boolean(getLevel(id).first) || (state.stars[id - 1] ?? 0) >= 1;
 
 export const ACHIEVEMENTS = [
   { id: 'first', icon: '🎤', name: 'Primer canto', desc: 'Completa una sesión.', test: (s) => s.history.length >= 1 },
@@ -68,7 +68,8 @@ export const ACHIEVEMENTS = [
   { id: 'n100', icon: '💯', name: 'Cien notas', desc: 'Canta 100 notas.', test: (s) => s.history.reduce((a, h) => a + h.sung, 0) >= 100 },
   { id: 'explorer', icon: '🧭', name: 'Explorador', desc: 'Canta 12 notas distintas.', test: (s) => Object.keys(s.notes).length >= 12 },
   { id: 'half', icon: '🏔️', name: 'Media cumbre', desc: 'Supera el nivel 6.', test: (s) => (s.stars[6] ?? 0) >= 1 },
-  { id: 'master', icon: '👑', name: 'Maestría', desc: 'Supera el último nivel.', test: (s) => (s.stars[LEVELS.length] ?? 0) >= 1 },
+  { id: 'master', icon: '👑', name: 'Maestría', desc: 'Supera el último nivel.', test: (s) => (s.stars[12] ?? 0) >= 1 },
+  { id: 'control', icon: '🎛️', name: 'Control total', desc: 'Supera Salto y ajuste.', test: (s) => (s.stars[17] ?? 0) >= 1 },
 ];
 
 /**
@@ -104,7 +105,8 @@ export function recordSession(state, levelId, results, now = new Date()) {
   let unlocked = null;
   if (newStars) {
     state.stars[levelId] = stars;
-    if (before === 0 && levelId < LEVELS.length) unlocked = levelId + 1;
+    const next = getLevel(levelId + 1);
+    if (before === 0 && next && !next.first) unlocked = next.id;
   }
 
   state.history = [...state.history, { at: now.getTime(), day: today, level: levelId, score, sung: sung.length }]
