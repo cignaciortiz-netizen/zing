@@ -3,6 +3,7 @@
 
 import { LEVELS } from './levels.js';
 import { starsFor } from './scoring.js';
+import { SECONDS, MARGINS } from './hold.js';
 
 export const DAILY_GOAL = 20; // notas cantadas por día
 const MAX_HISTORY = 500;
@@ -12,9 +13,11 @@ export const freshState = () => ({
   version: 1,
   range: null, // {low, high} en MIDI
   anyOctave: true,
+  seconds: 5, // cuánto hay que sostener cada nota
+  margin: 'exigente',
   xp: 0,
   stars: {}, // nivel -> 0..3
-  notes: {}, // midi -> {count, total, bias, first:[], recent:[]}
+  notes: {}, // midi -> {count, total, bias, best, first:[], recent:[]}
   history: [], // {at, day, level, score, sung}
   achievements: {}, // id -> fecha
 });
@@ -83,10 +86,11 @@ export function recordSession(state, levelId, results, now = new Date()) {
   const today = dayKey(now);
 
   for (const r of sung) {
-    const n = (state.notes[r.midi] ??= { count: 0, total: 0, bias: 0, first: [], recent: [] });
+    const n = (state.notes[r.midi] ??= { count: 0, total: 0, bias: 0, best: 0, first: [], recent: [] });
     n.count++;
     n.total += r.score;
     n.bias += r.bias;
+    n.best = Math.max(n.best, r.held ?? 0);
     if (n.first.length < 5) n.first.push(r.score);
     n.recent = [...n.recent, r.score].slice(-RECENT);
   }
@@ -122,6 +126,7 @@ export function noteStats(state) {
       return {
         midi: Number(midi),
         count: n.count,
+        best: n.best,
         score: Math.round(avg(n.recent)),
         bias: Math.round(n.bias / n.count),
         // Mejora: últimos 5 intentos contra los primeros 5 (con al menos 10 para que no se solapen).
@@ -146,6 +151,8 @@ export function sanitize(raw) {
     s.range = { low: raw.range.low, high: raw.range.high };
   }
   s.anyOctave = raw.anyOctave !== false;
+  if (SECONDS.includes(raw.seconds)) s.seconds = raw.seconds;
+  if (Object.hasOwn(MARGINS, raw.margin)) s.margin = raw.margin;
   s.xp = Math.max(0, num(raw.xp));
   for (const l of LEVELS) {
     const v = raw.stars?.[l.id];
@@ -158,6 +165,7 @@ export function sanitize(raw) {
       count: Math.max(recent.length, num(n.count)),
       total: num(n.total),
       bias: num(n.bias),
+      best: num(n.best),
       first: nums(n.first).slice(0, 5),
       recent: recent.slice(-RECENT),
     };

@@ -5,6 +5,7 @@ Web para afinar la voz con ejercicios por niveles. Escucha una nota, cántala, y
 ## Qué hace
 
 - **12 niveles** que van de sostener una nota a saltos y notas al azar, con margen cada vez más estrecho.
+- **Nota sostenida**: eliges 3, 5, 6 u 8 segundos y el margen (suave, exigente, experto). No avanzas hasta sostenerla afinada ese tiempo seguido (un desliz de menos de 0,35 s se perdona y el vibrato natural se promedia).
 - **Medición en vivo** de la afinación en cents (100 cents = un semitono).
 - **Tu rango vocal**: los ejercicios se acomodan a tu voz.
 - **Progreso**: puntaje por sesión, mapa de notas, las que mejor y peor te salen, si tiendes a irte agudo o grave, y cuánto mejoraste en cada una.

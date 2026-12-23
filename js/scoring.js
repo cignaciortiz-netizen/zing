@@ -29,4 +29,7 @@ export function scoreNote(cents, tolerance) {
   };
 }
 
+/** Si saltas la nota sin completar el tiempo, el puntaje se reduce en proporción. */
+export const holdScore = (score, held, target) => Math.round(score * Math.min(1, held / target));
+
 export const starsFor = (score) => (score >= 88 ? 3 : score >= 75 ? 2 : score >= 60 ? 1 : 0);

@@ -1,7 +1,8 @@
 import { openMic, closeMic, readPitch, playNote } from './audio.js';
 import { centsOff, freqToMidi, noteName } from './music.js';
 import { LEVELS, getLevel, buildNotes } from './levels.js';
-import { scoreNote } from './scoring.js';
+import { scoreNote, holdScore } from './scoring.js';
+import { createHold, toleranceFor, SECONDS } from './hold.js';
 import {
   freshState, sanitize, recordSession, rankFor, streak, sungToday, isUnlocked,
   noteStats, hardestNotes, ACHIEVEMENTS, DAILY_GOAL,
@@ -91,6 +92,7 @@ function levelsScreen() {
       el('div.row', {}, el('strong', {}, 'Meta de hoy'), el('span', {}, `${Math.min(today, DAILY_GOAL)}/${DAILY_GOAL} notas${today >= DAILY_GOAL ? ' ✅' : ''}`)),
       bar(today / DAILY_GOAL),
     ),
+    difficulty(),
     hard.length > 0 && el('div.card', {},
       el('strong', {}, 'Refuerzo'),
       el('p', {}, `Tus notas más difíciles: ${hard.map((n) => noteName(n.midi)).join(', ')}`),
@@ -112,10 +114,29 @@ function levelsScreen() {
 
 /* ---------- Ejercicio ---------- */
 
+const secs = (s) => `${s.toFixed(1)} s`;
+
+/** Selectores de duración y exigencia (se usan en Niveles). */
+function difficulty() {
+  const pick = (key, label, options) => el('label.row', {}, label,
+    el('select', {
+      onchange: (e) => {
+        state[key] = key === 'seconds' ? Number(e.target.value) : e.target.value;
+        save();
+      },
+    }, options.map(([value, text]) => el('option', { value, selected: state[key] === value }, text))));
+  return el('div.card', {},
+    el('strong', {}, 'Tu exigencia'),
+    pick('seconds', 'Sostener cada nota', SECONDS.map((s) => [s, `${s} segundos`])),
+    pick('margin', 'Margen de afinación', [['suave', 'Suave'], ['exigente', 'Exigente'], ['experto', 'Experto']]),
+    el('p', {}, 'Solo cuenta el tiempo seguido dentro de la zona verde. No avanzas hasta completarlo.'),
+  );
+}
+
 function reinforcementLevel() {
   const notes = hardestNotes(state).map((n) => n.midi);
   return {
-    id: 0, name: 'Refuerzo', tolerance: 40, hold: 1.8,
+    id: 0, name: 'Refuerzo', tolerance: 35,
     notes: [...notes, ...notes, ...notes].slice(0, 9),
   };
 }
@@ -128,73 +149,90 @@ async function play(levelId) {
   const notes = level.notes ?? buildNotes(level, state.range);
   const results = [];
 
+  const target = state.seconds;
+  const tolerance = toleranceFor(level.tolerance, state.margin);
   const title = el('h2', {}, level.name);
   const progress = bar(0);
   const big = el('div.bignote', {}, '…');
   const status = el('p.status', { role: 'status' }, 'Prepárate');
+  const clock = el('div.clock');
   const canvas = el('canvas', { width: 600, height: 240 });
   const holdBar = bar(0);
   const dots = el('div.dots', {}, notes.map((n) => el('span', { title: noteName(n) })));
   let skip = false, replay = false;
 
   show(null,
-    el('div.row', {}, button('✕ Salir', levelsScreen), el('span', {}, `Margen ±${level.tolerance} cents`)),
-    title, progress, big, status, canvas, holdBar, dots,
+    el('div.row', {}, button('✕ Salir', levelsScreen), el('span', {}, `Margen ±${tolerance} cents`)),
+    title, progress, big, status, canvas, clock, holdBar, dots,
     el('div.row', {}, button('🔊 Repetir nota', () => (replay = true)), button('Saltar ›', () => (skip = true))),
   );
   const mine = run;
 
+  const tick = (held, best) => {
+    clock.textContent = `${secs(held)} de ${target} s · mejor ${secs(best)}`;
+    holdBar.firstChild.style.width = `${Math.min(1, held / target) * 100}%`;
+  };
+
   for (let i = 0; i < notes.length; i++) {
     const midi = notes[i];
-    let samples = [];
+    const hold = createHold({ target, tolerance });
+    const samples = [];
+    const trace = [];
+    let current = { held: 0, best: 0, done: false };
     skip = false;
+    replay = true; // la primera vez siempre suena la referencia
     progress.firstChild.style.width = `${(i / notes.length) * 100}%`;
     big.textContent = noteName(midi);
     big.style.color = '';
+    draw(canvas, [], tolerance);
+    tick(0, 0);
 
-    do {
-      replay = false;
-      samples = [];
-      holdBar.firstChild.style.width = '0';
-      draw(canvas, [], level.tolerance);
-      status.textContent = '👂 Escucha…';
-      playNote(midi, 1.1);
-      await sleep(1300); // no medir mientras suena la referencia
-      if (mine !== run) return;
-
-      status.textContent = '🎤 ¡Canta y sostén!';
-      const trace = [];
-      let voiced = 0, total = 0, last = performance.now();
-      while (voiced < level.hold && total < level.hold + 5 && !skip && !replay) {
-        await frame();
+    let voiced = 0, last = 0;
+    while (!current.done && !skip) {
+      if (replay) {
+        replay = false;
+        hold.reset();
+        tick(0, current.best);
+        status.textContent = '👂 Escucha…';
+        playNote(midi, 1.1);
+        await sleep(1300); // no medir mientras suena la referencia
         if (mine !== run) return;
-        const now = performance.now();
-        const dt = Math.min(0.05, (now - last) / 1000);
-        last = now;
-        total += dt;
-
-        const p = readPitch();
-        if (p) {
-          const cents = centsOff(p.freq, midi, state.anyOctave);
-          voiced += dt;
-          // El primer cuarto de segundo es el ataque: no se puntúa.
-          if (voiced > 0.25) samples.push(cents);
-          trace.push(cents);
-          status.textContent = Math.abs(cents) <= level.tolerance ? '✨ ¡Afinado!' : cents > 0 ? '⬇️ Baja un poco' : '⬆️ Sube un poco';
-        } else {
-          trace.push(null);
-        }
-        draw(canvas, trace, level.tolerance);
-        holdBar.firstChild.style.width = `${Math.min(1, voiced / level.hold) * 100}%`;
+        status.textContent = '🎤 ¡Canta y sostén!';
+        last = performance.now();
+        continue;
       }
-    } while (replay);
+      await frame();
+      if (mine !== run) return;
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
 
-    const r = { midi, ...scoreNote(samples, level.tolerance) };
+      const p = readPitch();
+      const cents = p ? centsOff(p.freq, midi, state.anyOctave) : null;
+      if (p) {
+        voiced += dt;
+        // El primer cuarto de segundo es el ataque: no se puntúa.
+        if (voiced > 0.25) samples.push(cents);
+      }
+      current = hold.update(cents, dt);
+      trace.push(current.smooth);
+      if (p) {
+        const off = `${Math.abs(Math.round(current.smooth))} cents`;
+        status.textContent = current.inTune ? '✨ ¡Ahí! No lo sueltes' : current.smooth > 0 ? `⬇️ Baja ${off}` : `⬆️ Sube ${off}`;
+      } else if (voiced) {
+        status.textContent = '😮‍💨 Respira y vuelve a la nota';
+      }
+      draw(canvas, trace, tolerance);
+      tick(current.held, current.best);
+    }
+
+    const s = scoreNote(samples, tolerance);
+    const r = { midi, ...s, held: current.best, score: current.done ? s.score : holdScore(s.score, current.best, target) };
     results.push(r);
     dots.children[i].style.background = r.voiced ? scoreColor(r.score) : '#555';
     big.style.color = r.voiced ? scoreColor(r.score) : '';
-    status.textContent = r.voiced ? `${r.score} puntos` : 'No te escuché';
-    await sleep(700);
+    status.textContent = current.done ? `✅ ¡Sostenida! ${r.score} puntos` : r.voiced ? `${r.score} puntos` : 'Nota saltada';
+    await sleep(900);
     if (mine !== run) return;
   }
 
@@ -259,6 +297,7 @@ function resultScreen(level, results, summary) {
     el('div.card', {}, results.map((r) => el('div.row', {},
       el('strong', {}, noteName(r.midi)),
       el('span', {}, r.voiced ? `${r.bias > 0 ? '+' : ''}${r.bias} cents` : 'sin voz'),
+      el('span', {}, `⏱ ${secs(r.held)}`),
       el('span', { style: `color:${scoreColor(r.score)}` }, String(r.score)),
     ))),
     el('div.row', {}, button('Repetir', () => play(level.id)), button('Continuar', levelsScreen, '.primary')),
@@ -421,16 +460,17 @@ function statsScreen() {
     el('div.card', {},
       el('strong', {}, 'Detalle por nota'),
       el('table', {},
-        el('thead', {}, el('tr', {}, ['Nota', 'Intentos', 'Puntaje', 'Tendencia', 'Mejora'].map((t) => el('th', {}, t)))),
+        el('thead', {}, el('tr', {}, ['Nota', 'Intentos', 'Puntaje', 'Aguante', 'Tendencia', 'Mejora'].map((t) => el('th', {}, t)))),
         el('tbody', {}, stats.map((s) => el('tr', {},
           el('td', {}, noteName(s.midi)),
           el('td', {}, String(s.count)),
           el('td', {}, String(s.score)),
+          el('td', {}, s.best ? secs(s.best) : '—'),
           el('td', {}, Math.abs(s.bias) < 10 ? 'centrada' : s.bias > 0 ? `aguda +${s.bias}` : `grave ${s.bias}`),
           el('td', {}, s.change === null ? '—' : `${s.change >= 0 ? '+' : ''}${s.change}`),
         ))),
       ),
-      el('p', {}, '“Mejora” compara tus últimos 5 intentos con los primeros 5 (desde 10 intentos).'),
+      el('p', {}, '“Aguante” es tu mejor tiempo seguido afinado. “Mejora” compara tus últimos 5 intentos con los primeros 5 (desde 10 intentos).'),
     ),
   );
 }

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHold, toleranceFor } from '../js/hold.js';
 import { detectPitch } from '../js/pitch.js';
 import { centsOff, midiToFreq, noteName } from '../js/music.js';
 import { scoreNote, starsFor } from '../js/scoring.js';
@@ -110,4 +111,41 @@ test('el respaldo sobrevive ida y vuelta y descarta basura', () => {
 test('los rangos suben con la XP', () => {
   assert.equal(rankFor(0).level, 1);
   assert.equal(rankFor(100).level, 2);
+});
+
+const feed = (hold, cents, seconds) => {
+  let out;
+  for (let i = 0; i < Math.round(seconds * 50); i++) out = hold.update(typeof cents === 'function' ? cents(i / 50) : cents, 0.02);
+  return out;
+};
+
+test('solo completa la nota tras el tiempo seguido afinado', () => {
+  const h = createHold({ target: 5, tolerance: 25 });
+  assert.equal(feed(h, 0, 4.8).done, false);
+  assert.equal(feed(h, 0, 0.3).done, true);
+});
+
+test('salirse del margen o callarse reinicia la cuenta', () => {
+  for (const bad of [80, null]) {
+    const h = createHold({ target: 5, tolerance: 25 });
+    feed(h, 0, 3);
+    const out = feed(h, bad, 1);
+    assert.equal(out.held, 0);
+    assert.ok(out.best > 2.9);
+    assert.equal(feed(h, 0, 3).done, false);
+  }
+});
+
+test('un desliz corto y el vibrato no reinician', () => {
+  const h = createHold({ target: 5, tolerance: 25 });
+  feed(h, 0, 3);
+  feed(h, null, 0.2);
+  assert.equal(feed(h, 0, 2.1).done, true);
+  const v = createHold({ target: 5, tolerance: 25 });
+  assert.equal(feed(v, (t) => 40 * Math.sin(2 * Math.PI * 5.5 * t), 5.2).done, true);
+});
+
+test('la exigencia cambia el margen', () => {
+  assert.ok(toleranceFor(30, 'experto') < toleranceFor(30, 'exigente'));
+  assert.ok(toleranceFor(30, 'suave') > toleranceFor(30, 'exigente'));
 });
