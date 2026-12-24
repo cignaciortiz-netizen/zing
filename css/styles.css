@@ -135,7 +135,7 @@ nav button {
 }
 nav span { font-size: 12px; }
 nav .on { color: var(--text); font-weight: 700; }
-@media (max-width: 380px) {
+@media (max-width: 420px) {
   .card { padding: 12px; }
   table { font-size: 12px; }
 }

@@ -11,7 +11,7 @@ import { keepAwake } from './wake.js';
 import { tipsFor } from './coach.js';
 
 const KEY = 'zing-state';
-const VERSION = '6 (24 dic)';
+const VERSION = '7 (24 dic)';
 const main = document.querySelector('main');
 const nav = document.querySelector('nav');
 const hud = document.querySelector('header');
@@ -493,7 +493,10 @@ async function tunerScreen() {
   );
 
   const median = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
-  const signed = (v) => `${v >= 0 ? '+' : ''}${v.toFixed(1)} dB`;
+  const signed = (v) => {
+    const r = Math.round(v * 10) / 10 || 0; // sin "-0.0"
+    return `${r >= 0 ? '+' : ''}${r.toFixed(1)} dB`;
+  };
   function finishTake({ slot, samples }) {
     takes[slot] = { brightness: median(samples.map((s) => s.brightness)), cleanliness: median(samples.map((s) => s.cleanliness)) };
     const [base, attempt] = takes;
@@ -609,7 +612,7 @@ function statsScreen() {
       chart(sessions),
       el('p', {}, delta === null
         ? 'Con 2 sesiones o más comparo tu avance.'
-        : `Tus últimas ${window_} sesiones vs. las primeras ${window_}: ${delta >= 0 ? '📈 +' : '📉 '}${delta} puntos.`),
+        : `${window_ === 1 ? 'Tu última sesión vs. la primera' : `Tus últimas ${window_} sesiones vs. las primeras ${window_}`}: ${delta >= 0 ? '📈 +' : '📉 '}${delta} puntos.`),
     ),
     el('div.two', {}, list('💪 Te salen mejor', ranked.slice(0, half)), list('🧗 Te cuestan más', ranked.slice(ranked.length - half).reverse())),
     el('div.card', {},

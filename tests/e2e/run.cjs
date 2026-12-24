@@ -88,6 +88,8 @@ test('refuerzo, progreso y afinador', async (page) => {
   await nav(page, 'stats');
   await page.getByText('Mapa de tu voz').waitFor();
   assert.equal(await page.locator('.calendar div').count(), 14);
+  await page.getByText('Tu última sesión vs. la primera').waitFor();
+  assert.ok(await page.locator('.scroll').evaluate((e) => e.scrollWidth <= e.clientWidth), 'la tabla se corta');
   await page.screenshot({ path: path.join(OUT, 'progreso.png'), fullPage: true });
   await nav(page, 'tuner');
   await page.getByRole('button', { name: 'Activar micrófono' }).click();
