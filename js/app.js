@@ -409,7 +409,7 @@ async function calibrate() {
   async function capture(message) {
     status.textContent = message;
     const heard = [];
-    let voiced = 0, last = performance.now();
+    let voiced = 0, waited = 0, last = performance.now();
     while (voiced < 2.5) {
       await frame();
       if (mine !== run) return null;
@@ -419,9 +419,14 @@ async function calibrate() {
       const p = readPitch();
       if (p) {
         voiced += dt;
+        waited = 0;
         const midi = freqToMidi(p.freq);
-        heard.push(midi);
+        // El arranque suele llegar desafinado: no se usa para medir.
+        if (voiced > 0.4) heard.push(midi);
         big.textContent = noteName(midi);
+        status.textContent = message;
+      } else if ((waited += dt) > 4) {
+        status.textContent = 'No te escucho: acércate al micrófono y canta un “aaa” seguido.';
       }
       progress.firstChild.style.width = `${Math.min(1, voiced / 2.5) * 100}%`;
     }
@@ -440,7 +445,23 @@ async function calibrate() {
     if (mine !== run) return;
     const high = await capture('Ahora tu nota más AGUDA cómoda: “aaa”');
     if (high === null) return;
-    setRange(Math.min(low, high), Math.max(low, high));
+    confirmRange(Math.min(low, high), Math.max(low, high));
+  }
+
+  function confirmRange(low, high) {
+    keepAwake(false);
+    closeMic();
+    progress.firstChild.style.width = '100%';
+    big.textContent = `${noteName(low)} – ${noteName(high)}`;
+    status.textContent = high - low < 5
+      ? 'Las dos notas salieron muy parecidas. Conviene medir de nuevo, bajando y subiendo más.'
+      : `Tu voz cómoda abarca ${high - low} semitonos.`;
+    go.textContent = 'Medir de nuevo';
+    go.className = 'btn';
+    go.hidden = false;
+    const use = button('Usar este rango', () => setRange(low, high), '.primary');
+    go.onclick = calibrate;
+    go.before(use);
   }
 }
 

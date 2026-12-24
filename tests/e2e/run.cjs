@@ -44,6 +44,8 @@ const seed = async (page, extra = {}) => {
 test('primera visita y calibración', async (page) => {
   await page.getByRole('button', { name: 'Medir mi voz' }).click();
   await page.getByRole('button', { name: 'Empezar' }).click();
+  await page.getByText('salieron muy parecidas').waitFor({ timeout: 30000 });
+  await page.getByRole('button', { name: 'Usar este rango' }).click();
   await page.getByRole('button', { name: 'Nivel 1: Primera nota' }).waitFor({ timeout: 30000 });
   const { range } = await saved(page);
   assert.ok(range.low <= 57 && range.high >= 57 && range.high - range.low >= 7, JSON.stringify(range));
