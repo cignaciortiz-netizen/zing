@@ -94,8 +94,10 @@ svg .line { fill: none; stroke: var(--accent); stroke-width: 2; }
 .heat { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; margin-top: 10px; }
 .heat div { display: flex; flex-direction: column; align-items: center; border-radius: 10px; padding: 8px 4px; color: #14112b; }
 
+.scroll { overflow-x: auto; }
+.two > * { min-width: 0; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
-th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+th, td { text-align: left; padding: 6px 2px; white-space: nowrap; border-bottom: 1px solid var(--line); }
 
 .badges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; text-align: center; }
 .badges div { display: flex; flex-direction: column; align-items: center; }
@@ -129,3 +131,7 @@ nav button {
 }
 nav span { font-size: 12px; }
 nav .on { color: var(--text); font-weight: 700; }
+@media (max-width: 380px) {
+  .card { padding: 12px; }
+  table { font-size: 12px; }
+}

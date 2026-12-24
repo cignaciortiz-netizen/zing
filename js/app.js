@@ -488,7 +488,7 @@ function statsScreen() {
     ),
     el('div.card', {},
       el('strong', {}, 'Detalle por nota'),
-      el('table', {},
+      el('div.scroll', {}, el('table', {},
         el('thead', {}, el('tr', {}, ['Nota', 'Intentos', 'Puntaje', 'Aguante', 'Tendencia', 'Mejora'].map((t) => el('th', {}, t)))),
         el('tbody', {}, stats.map((s) => el('tr', {},
           el('td', {}, noteName(s.midi)),
@@ -498,7 +498,7 @@ function statsScreen() {
           el('td', {}, Math.abs(s.bias) < 10 ? 'centrada' : s.bias > 0 ? `aguda +${s.bias}` : `grave ${s.bias}`),
           el('td', {}, s.change === null ? '—' : `${s.change >= 0 ? '+' : ''}${s.change}`),
         ))),
-      ),
+      )),
       el('p', {}, '“Aguante” es tu mejor tiempo seguido afinado. “Mejora” compara tus últimos 5 intentos con los primeros 5 (desde 10 intentos).'),
     ),
   );
