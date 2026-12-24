@@ -140,6 +140,21 @@ test('salir a la mitad conserva lo cantado', async (page) => {
   assert.equal(s.stars[1], undefined);
 });
 
+const setHidden = (page, hidden) => page.evaluate((h) => {
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+  document.dispatchEvent(new Event('visibilitychange'));
+}, hidden);
+
+test('tras bloquear la pantalla no se suma tiempo y se repite la nota', async (page) => {
+  await seed(page, { seconds: 8 });
+  await page.getByRole('button', { name: 'Nivel 1: Primera nota' }).click();
+  await page.locator('.clock', { hasText: /^[2-7]\./ }).waitFor();
+  await setHidden(page, true);
+  await setHidden(page, false);
+  await page.locator('.status', { hasText: 'Escucha' }).waitFor();
+  assert.match(await page.locator('.clock').innerText(), /^0\.0 s/);
+});
+
 test('funciona sin conexión', async (page, context) => {
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();

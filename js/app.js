@@ -71,6 +71,14 @@ function leave() {
 }
 window.addEventListener('pagehide', leave);
 
+let interruptions = 0; // veces que la app pasó a segundo plano
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    interruptions++;
+    stopNote();
+  }
+});
+
 function show(tab, ...content) {
   run++;
   stopNote();
@@ -254,6 +262,7 @@ async function play(levelId) {
     tick(0, 0);
 
     let voiced = 0, last = performance.now();
+    let seen = interruptions;
     if (!replay) status.textContent = '🎤 Sigue con la próxima';
     while (!current.done && !skip) {
       if (replay) {
@@ -269,6 +278,13 @@ async function play(levelId) {
       }
       await frame();
       if (mine !== run) return;
+      if (seen !== interruptions) {
+        // Volviste tras bloquear o cambiar de app: se escucha de nuevo y la cuenta parte de cero.
+        seen = interruptions;
+        if (!(await micForThisScreen())) return levelsScreen();
+        replay = true;
+        continue;
+      }
       const now = performance.now();
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;

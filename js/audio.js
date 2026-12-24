@@ -7,7 +7,8 @@ let ctx, analyser, stream, buf;
 
 function context() {
   ctx ??= new (window.AudioContext || window.webkitAudioContext)();
-  if (ctx.state === 'suspended') ctx.resume();
+  // iOS usa además 'interrupted' tras una llamada o al bloquear la pantalla.
+  if (ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {});
   return ctx;
 }
 
