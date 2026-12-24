@@ -2,6 +2,7 @@
 
 import { detectPitch } from './pitch.js';
 import { midiToFreq } from './music.js';
+import { brightness, cleanliness } from './timbre.js';
 
 let ctx, analyser, stream, buf;
 
@@ -35,6 +36,19 @@ export function readPitch() {
   if (!stream) return null;
   analyser.getFloatTimeDomainData(buf);
   return detectPitch(buf, ctx.sampleRate);
+}
+
+/** Brillo y limpieza del instante actual, o null si no hay voz. */
+export function readTimbre() {
+  if (!stream) return null;
+  analyser.getFloatTimeDomainData(buf);
+  // Umbral más permisivo que el del afinador, para no descartar la voz aireada.
+  const pitch = detectPitch(buf, ctx.sampleRate, { threshold: 0.5 });
+  if (!pitch) return null;
+  const db = new Float32Array(analyser.frequencyBinCount);
+  analyser.getFloatFrequencyData(db);
+  const bright = brightness(db, ctx.sampleRate);
+  return bright === null ? null : { brightness: bright, cleanliness: cleanliness(pitch.clarity) };
 }
 
 // Armónicos fuertes: los parlantes de celular casi no reproducen los graves puros.

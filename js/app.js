@@ -1,4 +1,4 @@
-import { openMic, closeMic, readPitch, playNote, stopNote } from './audio.js';
+import { openMic, closeMic, readPitch, readTimbre, playNote, stopNote } from './audio.js';
 import { centsOff, freqToMidi, noteName } from './music.js';
 import { LEVELS, getLevel, buildPhrases } from './levels.js';
 import { scoreNote, holdScore } from './scoring.js';
@@ -476,17 +476,57 @@ async function tunerScreen() {
   const status = el('p.status', {}, 'Canta cualquier nota');
   const canvas = el('canvas', { width: 600, height: 240 });
   const start = button('Activar micrófono', listen, '.primary');
+  const takes = [null, null]; // [base, intento]
+  let capture = null;
+  const timbreText = el('p', { role: 'status' }, 'Canta una “a” normal y graba la base. Luego repite la misma nota, al mismo volumen y distancia, probando más brillo (twang).');
+  const record = (slot) => {
+    capture = { slot, samples: [] };
+    timbreText.textContent = '🎤 Grabando 3 segundos de voz… sostén la “a”.';
+  };
+  const takeButtons = [button('1. Grabar base', () => record(0)), button('2. Grabar intento', () => record(1))];
+  const timbre = el('div.card', { hidden: true },
+    el('strong', {}, 'Timbre (experimental)'),
+    timbreText,
+    el('div.row', {}, takeButtons),
+    el('p', {}, 'Es una aproximación para compararte contigo. No mide tus cuerdas vocales, y el volumen o el celular cambian el resultado.'),
+  );
+
+  const median = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
+  const signed = (v) => `${v >= 0 ? '+' : ''}${v.toFixed(1)} dB`;
+  function finishTake({ slot, samples }) {
+    takes[slot] = { brightness: median(samples.map((s) => s.brightness)), cleanliness: median(samples.map((s) => s.cleanliness)) };
+    const [base, attempt] = takes;
+    if (!base || !attempt) {
+      timbreText.textContent = slot === 0 ? '✅ Base lista. Ahora graba el intento.' : '✅ Intento listo. Falta la base.';
+      return;
+    }
+    const bright = attempt.brightness - base.brightness;
+    const clean = attempt.cleanliness - base.cleanliness;
+    const say = (v, up, down) => (Math.abs(v) < 2 ? 'casi igual' : v > 0 ? up : down);
+    timbreText.textContent = `Frente a la base, brillo: ${say(bright, 'más brillante', 'más oscuro')} (${signed(bright)}). `
+      + `Sonido: ${say(clean, 'más limpio', 'con más aire o menos estable')} (${signed(clean)}).`;
+  }
+
   show('tuner', el('div.card.center', {}, el('h2', {}, 'Afinador libre'), big, status, canvas, start,
-    el('p', {}, 'Aquí no se guarda nada: es para explorar tu voz.')));
+    el('p', {}, 'Aquí no se guarda nada: es para explorar tu voz.')), timbre);
   const mine = run;
 
   async function listen() {
     if (!(await micForThisScreen())) return;
     keepAwake(true);
     start.hidden = true;
+    timbre.hidden = false;
     const trace = [];
     while (mine === run) {
       await frame();
+      if (capture) {
+        const t = readTimbre();
+        // ~3 segundos de voz a 60 cuadros por segundo.
+        if (t && capture.samples.push(t) >= 180) {
+          finishTake(capture);
+          capture = null;
+        }
+      }
       const p = readPitch();
       if (p) {
         const nearest = Math.round(freqToMidi(p.freq));

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHold, toleranceFor } from '../js/hold.js';
+import { brightness, cleanliness } from '../js/timbre.js';
 import { tipsFor } from '../js/coach.js';
 import { detectPitch } from '../js/pitch.js';
 import { centsOff, midiToFreq, noteName } from '../js/music.js';
@@ -203,4 +204,14 @@ test('actividad de los últimos días, cruzando de mes', () => {
   recordSession(s, 1, [result(60, 70), result(60, 70)], new Date(2026, 1, 28, 12));
   const days = activity(s, 3, '2026-03-02');
   assert.deepEqual(days, [{ day: '2026-02-28', sung: 2 }, { day: '2026-03-01', sung: 0 }, { day: '2026-03-02', sung: 0 }]);
+});
+
+test('el brillo sube con la energía aguda y la limpieza con la periodicidad', () => {
+  const spectrum = (high) => Float32Array.from({ length: 1024 }, (_, i) => {
+    const hz = (i * 48000) / 2048;
+    return hz < 2000 ? -30 : hz <= 4000 ? high : -100;
+  });
+  assert.ok(Math.abs(brightness(spectrum(-20), 48000) - brightness(spectrum(-40), 48000) - 20) < 0.01);
+  assert.ok(cleanliness(0.99) > cleanliness(0.85));
+  assert.ok(Number.isFinite(cleanliness(1)) && Number.isFinite(cleanliness(0)));
 });
