@@ -40,6 +40,14 @@ export function readPitch() {
 const HARMONICS = [1, 0.6, 0.4, 0.25];
 const PEAK = 0.9; // volumen máximo sin saturar (1 es el tope)
 
+let playing = [];
+
+/** Corta la nota de referencia si todavía suena. */
+export function stopNote() {
+  playing.forEach((osc) => osc.stop());
+  playing = [];
+}
+
 /** Toca la nota de referencia. */
 export function playNote(midi, seconds = 2) {
   const ac = context();
@@ -60,5 +68,7 @@ export function playNote(midi, seconds = 2) {
     osc.connect(g).connect(gain);
     osc.start(t);
     osc.stop(t + seconds);
+    playing.push(osc);
+    osc.onended = () => (playing = playing.filter((o) => o !== osc));
   });
 }

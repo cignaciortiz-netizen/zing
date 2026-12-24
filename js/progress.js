@@ -31,6 +31,9 @@ const prevDay = (key) => {
   return dayKey(new Date(y, m - 1, d - 1));
 };
 
+/** Sesiones terminadas (sin las que se dejaron a la mitad). */
+export const fullSessions = (state) => state.history.filter((h) => !h.partial);
+
 /** Días seguidos practicando. La racha sigue viva si practicaste hoy o ayer. */
 export function streak(state, today = dayKey()) {
   const days = new Set(state.history.map((h) => h.day));
@@ -61,7 +64,7 @@ export function rankFor(xp) {
 export const isUnlocked = (state, id) => Boolean(getLevel(id).first) || (state.stars[id - 1] ?? 0) >= 1;
 
 export const ACHIEVEMENTS = [
-  { id: 'first', icon: '🎤', name: 'Primer canto', desc: 'Completa una sesión.', test: (s) => s.history.length >= 1 },
+  { id: 'first', icon: '🎤', name: 'Primer canto', desc: 'Completa una sesión.', test: (s) => fullSessions(s).length >= 1 },
   { id: 'perfect', icon: '💎', name: 'Diana', desc: 'Saca 95 o más en una nota.', test: (s, x) => x.results.some((r) => r.score >= 95) },
   { id: 'three', icon: '⭐', name: 'Tres estrellas', desc: 'Domina un nivel.', test: (s) => Object.values(s.stars).includes(3) },
   { id: 'streak3', icon: '🔥', name: 'En llamas', desc: '3 días seguidos.', test: (s, x) => streak(s, x.today) >= 3 },
@@ -78,8 +81,9 @@ export const ACHIEVEMENTS = [
  * @param {object} state se modifica
  * @param {number} levelId 0 para la práctica de refuerzo
  * @param {{midi:number, voiced:boolean, score:number, bias:number}[]} results
+ * partial: se salió a la mitad; cuentan las notas y la racha, no las estrellas ni el gráfico.
  */
-export function recordSession(state, levelId, results, now = new Date()) {
+export function recordSession(state, levelId, results, now = new Date(), { partial = false } = {}) {
   const sung = results.filter((r) => r.voiced);
   if (!sung.length) return { score: 0, stars: 0, xp: 0, unlocked: null, achievements: [] };
 
@@ -97,7 +101,7 @@ export function recordSession(state, levelId, results, now = new Date()) {
     n.recent = [...n.recent, r.score].slice(-RECENT);
   }
 
-  const stars = levelId ? starsFor(score) : 0;
+  const stars = levelId && !partial ? starsFor(score) : 0;
   const before = state.stars[levelId] ?? 0;
   const newStars = Math.max(0, stars - before);
   const xp = sung.reduce((a, r) => a + Math.round(r.score / 10), 0) + newStars * 20;
@@ -110,7 +114,7 @@ export function recordSession(state, levelId, results, now = new Date()) {
     if (before === 0 && next && !next.first) unlocked = next.id;
   }
 
-  state.history = [...state.history, { at: now.getTime(), day: today, level: levelId, score, sung: sung.length }]
+  state.history = [...state.history, { at: now.getTime(), day: today, level: levelId, score, sung: sung.length, ...(partial && { partial }) }]
     .slice(-MAX_HISTORY);
 
   const achievements = ACHIEVEMENTS.filter((a) => !state.achievements[a.id] && a.test(state, { results, today }));
@@ -176,7 +180,7 @@ export function sanitize(raw) {
   }
   s.history = (Array.isArray(raw.history) ? raw.history : [])
     .filter((h) => h && /^\d{4}-\d{2}-\d{2}$/.test(h.day) && Number.isFinite(h.score))
-    .map((h) => ({ at: num(h.at), day: h.day, level: num(h.level), score: h.score, sung: num(h.sung) }))
+    .map((h) => ({ at: num(h.at), day: h.day, level: num(h.level), score: h.score, sung: num(h.sung), ...(h.partial === true && { partial: true }) }))
     .slice(-MAX_HISTORY);
   for (const a of ACHIEVEMENTS) {
     const d = raw.achievements?.[a.id];

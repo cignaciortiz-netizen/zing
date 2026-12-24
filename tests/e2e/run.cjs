@@ -129,6 +129,17 @@ test('si no se puede guardar, avisa una vez y sigue', async (page) => {
   await page.getByRole('button', { name: 'Nivel 1: Primera nota' }).waitFor();
 });
 
+test('salir a la mitad conserva lo cantado', async (page) => {
+  await seed(page);
+  await page.getByRole('button', { name: 'Nivel 1: Primera nota' }).click();
+  await page.locator('.status', { hasText: 'Sostenida' }).waitFor({ timeout: 30000 });
+  await page.getByRole('button', { name: '✕ Salir' }).click();
+  const s = await saved(page);
+  assert.equal(s.notes[57].count, 1);
+  assert.equal(s.history[0].partial, true);
+  assert.equal(s.stars[1], undefined);
+});
+
 test('funciona sin conexión', async (page, context) => {
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();

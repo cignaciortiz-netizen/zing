@@ -1,11 +1,11 @@
-import { openMic, closeMic, readPitch, playNote } from './audio.js';
+import { openMic, closeMic, readPitch, playNote, stopNote } from './audio.js';
 import { centsOff, freqToMidi, noteName } from './music.js';
 import { LEVELS, getLevel, buildPhrases } from './levels.js';
 import { scoreNote, holdScore } from './scoring.js';
 import { createHold, toleranceFor, SECONDS, PHRASE_SECONDS } from './hold.js';
 import {
   freshState, sanitize, recordSession, rankFor, streak, sungToday, isUnlocked,
-  noteStats, hardestNotes, ACHIEVEMENTS, DAILY_GOAL,
+  noteStats, hardestNotes, fullSessions, ACHIEVEMENTS, DAILY_GOAL,
 } from './progress.js';
 
 const KEY = 'zing-state';
@@ -62,8 +62,19 @@ function renderHud() {
   );
 }
 
+let onLeave = null; // qué guardar si se abandona la pantalla actual
+
+function leave() {
+  const hook = onLeave;
+  onLeave = null;
+  hook?.();
+}
+window.addEventListener('pagehide', leave);
+
 function show(tab, ...content) {
   run++;
+  stopNote();
+  leave();
   renderHud();
   nav.hidden = tab === null;
   for (const b of nav.children) b.classList.toggle('on', b.dataset.tab === tab);
@@ -155,9 +166,21 @@ function reinforcementLevel() {
   };
 }
 
+/** Abre el micrófono y confirma que seguimos en la misma pantalla. */
+let opening = false;
+async function micForThisScreen() {
+  if (opening) return false; // doble toque
+  opening = true;
+  const from = run;
+  const ok = await ensureMic();
+  opening = false;
+  if (ok && from !== run) closeMic();
+  return ok && from === run;
+}
+
 async function play(levelId) {
   if (!state.range) return calibrate();
-  if (!(await ensureMic())) return;
+  if (!(await micForThisScreen())) return;
 
   const level = levelId ? getLevel(levelId) : reinforcementLevel();
   const phrases = buildPhrases(level, state.range);
@@ -183,6 +206,11 @@ async function play(levelId) {
     el('div.row', {}, button(level.echo ? '🔊 Repetir frase' : '🔊 Repetir nota', () => (replay = true)), button('Saltar ›', () => (skip = true))),
   );
   const mine = run;
+  onLeave = () => {
+    if (!results.length) return;
+    recordSession(state, level.id, results, new Date(), { partial: true });
+    save();
+  };
 
   const tick = (held, best) => {
     clock.textContent = `${secs(held)} de ${target} s · mejor ${secs(best)}`;
@@ -274,6 +302,7 @@ async function play(levelId) {
     if (mine !== run) return;
   }
 
+  onLeave = null;
   const summary = recordSession(state, level.id, results);
   save();
   resultScreen(level, results, summary);
@@ -382,7 +411,7 @@ async function calibrate() {
   }
 
   async function start() {
-    if (!(await ensureMic())) return;
+    if (!(await micForThisScreen())) return;
     go.hidden = true;
     const low = await capture('Canta tu nota más GRAVE cómoda: “aaa”');
     if (low === null) return;
@@ -415,7 +444,7 @@ async function tunerScreen() {
   const mine = run;
 
   async function listen() {
-    if (!(await ensureMic())) return;
+    if (!(await micForThisScreen())) return;
     start.hidden = true;
     const trace = [];
     while (mine === run) {
@@ -477,7 +506,7 @@ function statsScreen() {
       ? items.map((s) => el('div.row', {}, el('span', {}, noteName(s.midi)), el('span', { style: `color:${scoreColor(s.score)}` }, `${s.score}`)))
       : el('p', {}, 'Faltan datos.'));
 
-  const sessions = state.history;
+  const sessions = fullSessions(state);
   const window_ = Math.min(5, Math.floor(sessions.length / 2));
   const mean = (a) => a.reduce((t, h) => t + h.score, 0) / a.length;
   const delta = window_ ? Math.round(mean(sessions.slice(-window_)) - mean(sessions.slice(0, window_))) : null;

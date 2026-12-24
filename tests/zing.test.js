@@ -175,3 +175,13 @@ test('un respaldo con rangos o notas imposibles no rompe los ejercicios', () => 
   assert.equal(sanitize({ range: { low: 60, high: 60.2 } }).range, null);
   assert.deepEqual(sanitize({ notes: { 999: { recent: [50] } } }).notes, {});
 });
+
+test('salir a la mitad guarda las notas sin dar estrellas', () => {
+  const s = freshState();
+  recordSession(s, 1, [result(60, 100)], day(1), { partial: true });
+  assert.equal(s.notes[60].count, 1);
+  assert.deepEqual(s.stars, {});
+  assert.equal(s.achievements.first, undefined);
+  assert.equal(streak(s, '2026-03-01'), 1);
+  assert.equal(sanitize(JSON.parse(JSON.stringify(s))).history[0].partial, true);
+});
