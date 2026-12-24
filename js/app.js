@@ -7,6 +7,7 @@ import {
   freshState, sanitize, recordSession, rankFor, streak, sungToday, isUnlocked,
   noteStats, hardestNotes, fullSessions, ACHIEVEMENTS, DAILY_GOAL,
 } from './progress.js';
+import { keepAwake } from './wake.js';
 
 const KEY = 'zing-state';
 const main = document.querySelector('main');
@@ -83,6 +84,7 @@ function show(tab, ...content) {
   run++;
   stopNote();
   leave();
+  keepAwake(false);
   renderHud();
   nav.hidden = tab === null;
   for (const b of nav.children) b.classList.toggle('on', b.dataset.tab === tab);
@@ -214,6 +216,7 @@ async function play(levelId) {
     el('div.row', {}, button(level.echo ? '🔊 Repetir frase' : '🔊 Repetir nota', () => (replay = true)), button('Saltar ›', () => (skip = true))),
   );
   const mine = run;
+  keepAwake(true);
   onLeave = () => {
     if (!results.length) return;
     recordSession(state, level.id, results, new Date(), { partial: true });
@@ -428,6 +431,7 @@ async function calibrate() {
 
   async function start() {
     if (!(await micForThisScreen())) return;
+    keepAwake(true);
     go.hidden = true;
     const low = await capture('Canta tu nota más GRAVE cómoda: “aaa”');
     if (low === null) return;
@@ -461,6 +465,7 @@ async function tunerScreen() {
 
   async function listen() {
     if (!(await micForThisScreen())) return;
+    keepAwake(true);
     start.hidden = true;
     const trace = [];
     while (mine === run) {

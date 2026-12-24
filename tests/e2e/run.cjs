@@ -155,6 +155,21 @@ test('tras bloquear la pantalla no se suma tiempo y se repite la nota', async (p
   assert.match(await page.locator('.clock').innerText(), /^0\.0 s/);
 });
 
+test('la pantalla queda encendida solo mientras cantas', async (page) => {
+  await seed(page);
+  await page.evaluate(() => {
+    window.locks = 0;
+    Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => {
+      window.locks++;
+      return { release: async () => window.locks--, addEventListener() {} };
+    } } });
+  });
+  await page.getByRole('button', { name: 'Nivel 1: Primera nota' }).click();
+  await page.waitForFunction(() => window.locks === 1);
+  await page.getByRole('button', { name: '✕ Salir' }).click();
+  await page.waitForFunction(() => window.locks === 0);
+});
+
 test('funciona sin conexión', async (page, context) => {
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
