@@ -191,6 +191,38 @@ test('al actualizar se borran las versiones viejas', async (page) => {
   });
 });
 
+test('los 18 niveles abren sin errores', async (page) => {
+  const stars = Object.fromEntries(Array.from({ length: 18 }, (_, i) => [i + 1, 1]));
+  await seed(page, { stars });
+  let opened = 0;
+  for (const section of [/Camino/, /Control de voz/]) {
+    const names = async () => {
+      await page.getByRole('button', { name: section }).click();
+      return page.locator('button.node').evaluateAll((b) => b.map((x) => x.getAttribute('aria-label')));
+    };
+    for (const name of await names()) {
+      await page.getByRole('button', { name: section }).click();
+      await page.getByRole('button', { name, exact: true }).click();
+      await page.locator('.dots span').first().waitFor();
+      await page.locator('.status', { hasText: 'Escucha' }).waitFor();
+      await page.getByRole('button', { name: '✕ Salir' }).click();
+      opened++;
+    }
+  }
+  assert.equal(opened, 18);
+});
+
+test('el progreso guardado con la primera versión sigue cargando', async (page) => {
+  await page.evaluate(() => localStorage.setItem('zing-state', JSON.stringify({ version: 1, range: { low: 50, high: 67 }, anyOctave: true, xp: 110,
+    stars: { 1: 3 }, notes: { 57: { count: 5, total: 500, bias: 0, first: [100, 100], recent: [100, 100] } },
+    history: [{ at: 1, day: '2026-12-22', level: 1, score: 100, sung: 5 }], achievements: { first: '2026-12-22' } })));
+  await page.reload();
+  await page.getByText('110 XP').waitFor();
+  assert.ok(await page.getByRole('button', { name: 'Nivel 2: Puntería' }).isEnabled());
+  await nav(page, 'stats');
+  await page.getByText('Mapa de tu voz').waitFor();
+});
+
 test('funciona sin conexión', async (page, context) => {
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();

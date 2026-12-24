@@ -42,8 +42,13 @@ export function buildNotes(level, range, rng = Math.random) {
   if (level.random) {
     const notes = [];
     while (notes.length < level.random) {
-      const n = randInt(low, high, rng);
-      if (n !== notes.at(-1) || low === high) notes.push(n);
+      const prev = notes.at(-1);
+      // Se sortea entre las demás notas, así nunca se repite la anterior (ni hay reintentos).
+      if (prev === undefined || low === high) notes.push(randInt(low, high, rng));
+      else {
+        const n = randInt(low, high - 1, rng);
+        notes.push(n >= prev ? n + 1 : n);
+      }
     }
     return notes;
   }

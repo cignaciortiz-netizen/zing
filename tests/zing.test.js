@@ -215,3 +215,10 @@ test('el brillo sube con la energía aguda y la limpieza con la periodicidad', (
   assert.ok(cleanliness(0.99) > cleanliness(0.85));
   assert.ok(Number.isFinite(cleanliness(1)) && Number.isFinite(cleanliness(0)));
 });
+
+test('los niveles al azar no repiten la nota anterior ni se cuelgan', () => {
+  for (const rng of [() => 0, () => 0.999999, Math.random]) {
+    const notes = buildNotes(getLevel(11), { low: 50, high: 57 }, rng);
+    assert.ok(notes.every((n, i) => n >= 50 && n <= 57 && n !== notes[i - 1]), String(notes));
+  }
+});

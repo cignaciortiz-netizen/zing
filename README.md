@@ -11,7 +11,9 @@ Web para afinar la voz con ejercicios por niveles. Escucha una nota, cántala, y
 - **Tu rango vocal**: los ejercicios se acomodan a tu voz.
 - **Progreso**: puntaje por sesión, mapa de notas, las que mejor y peor te salen, si tiendes a irte agudo o grave, y cuánto mejoraste en cada una.
 - **Refuerzo**: un entrenamiento armado con tus notas más difíciles.
-- **Afinador libre** y respaldo de tu progreso.
+- **Consejos** según lo que midió en tu sesión, y cuánto tardas en afinar.
+- **Calendario** de los últimos 14 días.
+- **Afinador libre**, medidor experimental de **brillo y aire**, y respaldo de tu progreso.
 
 ## Gamificación
 
@@ -39,6 +41,7 @@ En el celular, abre el link y usa "Agregar a pantalla de inicio" para tenerla co
 ```bash
 npm start      # http://localhost:8000
 npm test       # pruebas
+npm run e2e    # recorre la app en un navegador (requiere Playwright)
 ```
 
 El micrófono solo funciona en `https` o `localhost`.
