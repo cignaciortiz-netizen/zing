@@ -5,7 +5,7 @@ import { scoreNote, holdScore } from './scoring.js';
 import { createHold, toleranceFor, SECONDS, PHRASE_SECONDS } from './hold.js';
 import {
   freshState, sanitize, recordSession, rankFor, streak, sungToday, isUnlocked,
-  noteStats, hardestNotes, fullSessions, ACHIEVEMENTS, DAILY_GOAL,
+  noteStats, hardestNotes, fullSessions, activity, ACHIEVEMENTS, DAILY_GOAL,
 } from './progress.js';
 import { keepAwake } from './wake.js';
 import { tipsFor } from './coach.js';
@@ -530,6 +530,18 @@ function chart(history) {
   return svg;
 }
 
+function calendar() {
+  const days = activity(state);
+  const practiced = days.filter((d) => d.sung).length;
+  const total = days.reduce((a, d) => a + d.sung, 0);
+  return el('div.card', {},
+    el('strong', {}, 'Tus últimos 14 días'),
+    el('div.calendar', {}, days.map((d) => el(`div${d.sung >= DAILY_GOAL ? '.full' : d.sung ? '.some' : ''}`,
+      { title: `${d.day}: ${d.sung} notas` }, String(Number(d.day.slice(-2)))))),
+    el('p', {}, `Practicaste ${practiced} de 14 días y cantaste ${total} notas. Verde fuerte: meta de ${DAILY_GOAL} cumplida.`),
+  );
+}
+
 function statsScreen() {
   closeMic();
   const stats = noteStats(state);
@@ -550,6 +562,7 @@ function statsScreen() {
   const delta = window_ ? Math.round(mean(sessions.slice(-window_)) - mean(sessions.slice(0, window_))) : null;
 
   show('stats',
+    calendar(),
     el('div.card', {},
       el('strong', {}, 'Puntaje por sesión'),
       chart(sessions),

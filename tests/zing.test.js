@@ -7,7 +7,7 @@ import { centsOff, midiToFreq, noteName } from '../js/music.js';
 import { scoreNote, starsFor } from '../js/scoring.js';
 import { LEVELS, buildNotes, buildPhrases, getLevel } from '../js/levels.js';
 import {
-  freshState, recordSession, streak, isUnlocked, noteStats, hardestNotes, sanitize, rankFor,
+  freshState, recordSession, activity, streak, isUnlocked, noteStats, hardestNotes, sanitize, rankFor,
 } from '../js/progress.js';
 
 const tone = (freq, rate = 48000, harmonics = [1]) => Float32Array.from({ length: 2048 }, (_, i) =>
@@ -196,4 +196,11 @@ test('los consejos responden a lo medido', () => {
   assert.match(tipsFor([r(60, { entry: 4 })])[0], /demoras/);
   assert.match(tipsFor([r(50), r(52), r(70, { score: 40 }), r(72, { score: 40 })])[0], /agudas/);
   assert.equal(tipsFor([r(60, { bias: -30, spread: 40, entry: 4 })]).length, 3);
+});
+
+test('actividad de los últimos días, cruzando de mes', () => {
+  const s = freshState();
+  recordSession(s, 1, [result(60, 70), result(60, 70)], new Date(2026, 1, 28, 12));
+  const days = activity(s, 3, '2026-03-02');
+  assert.deepEqual(days, [{ day: '2026-02-28', sung: 2 }, { day: '2026-03-01', sung: 0 }, { day: '2026-03-02', sung: 0 }]);
 });

@@ -49,6 +49,13 @@ export function streak(state, today = dayKey()) {
 export const sungToday = (state, today = dayKey()) =>
   state.history.filter((h) => h.day === today).reduce((sum, h) => sum + h.sung, 0);
 
+/** Notas cantadas en cada uno de los últimos días, del más antiguo a hoy. */
+export function activity(state, days = 14, today = dayKey()) {
+  const out = [];
+  for (let day = today; out.length < days; day = prevDay(day)) out.unshift({ day, sung: sungToday(state, day) });
+  return out;
+}
+
 /** Rango del jugador: cada uno cuesta un poco más que el anterior. */
 export function rankFor(xp) {
   const titles = ['Susurro', 'Tarareo', 'Corista', 'Voz firme', 'Solista', 'Afinado', 'Virtuoso', 'Oído de oro', 'Leyenda'];
