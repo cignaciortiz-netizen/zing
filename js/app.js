@@ -8,6 +8,7 @@ import {
   noteStats, hardestNotes, fullSessions, ACHIEVEMENTS, DAILY_GOAL,
 } from './progress.js';
 import { keepAwake } from './wake.js';
+import { tipsFor } from './coach.js';
 
 const KEY = 'zing-state';
 const main = document.querySelector('main');
@@ -266,6 +267,7 @@ async function play(levelId) {
 
     let voiced = 0, last = performance.now();
     let seen = interruptions;
+    let elapsed = 0, entry = null; // cuánto tardas en afinar por primera vez
     if (!replay) status.textContent = '🎤 Sigue con la próxima';
     while (!current.done && !skip) {
       if (replay) {
@@ -300,6 +302,8 @@ async function play(levelId) {
         if (voiced > settle) samples.push(cents);
       }
       current = hold.update(cents, dt);
+      elapsed += dt;
+      if (entry === null && current.inTune) entry = elapsed;
       trace.push(current.smooth);
       if (p) {
         const off = `${Math.abs(Math.round(current.smooth))} cents`;
@@ -312,7 +316,7 @@ async function play(levelId) {
     }
 
     const s = scoreNote(samples, tolerance);
-    const r = { midi, ...s, held: current.best, score: current.done ? s.score : holdScore(s.score, current.best, target) };
+    const r = { midi, ...s, entry, held: current.best, score: current.done ? s.score : holdScore(s.score, current.best, target) };
     results.push(r);
     dots.children[i].style.background = r.voiced ? scoreColor(r.score) : '#555';
     big.style.color = r.voiced ? scoreColor(r.score) : '';
@@ -360,30 +364,22 @@ function draw(canvas, trace, tolerance) {
 
 function resultScreen(level, results, summary) {
   closeMic();
-  const sung = results.filter((r) => r.voiced);
-  const bias = sung.length ? sung.reduce((a, r) => a + r.bias, 0) / sung.length : 0;
-  let advice = 'No escuché tu voz. Acércate al micrófono y canta con un “aaa” firme.';
-  if (sung.length) {
-    advice = Math.abs(bias) < 10 ? 'Buen centro: no te vas ni agudo ni grave.'
-      : bias > 0 ? 'Tiendes a irte agudo: relaja y apunta un poquito más abajo.'
-        : 'Tiendes a quedarte grave: apoya con más aire y apunta un poquito más arriba.';
-  }
-
   show(null,
     el('div.card.center', {},
       el('h2', {}, level.name),
       level.id > 0 && el('div.bigstars', {}, starText(summary.stars)),
       el('div.bignote', { style: `color:${scoreColor(summary.score)}` }, String(summary.score)),
       el('p', {}, `+${summary.xp} XP`),
-      el('p', {}, advice),
+      tipsFor(results).map((tip) => el('p', {}, `💡 ${tip}`)),
       summary.unlocked && el('p.unlock', {}, `🔓 Desbloqueaste: ${getLevel(summary.unlocked).name}`),
       summary.achievements.map((a) => el('p.unlock', {}, `${a.icon} Logro: ${a.name}`)),
       level.id > 0 && summary.stars === 0 && el('p', {}, 'Necesitas 60 puntos para pasar. ¡Otra vez!'),
     ),
-    el('div.card', {}, results.map((r) => el('div.row', {},
+    el('div.card', {}, el('p', {}, '⏱ tiempo sostenido · 🎯 lo que tardaste en afinar'), results.map((r) => el('div.row', {},
       el('strong', {}, noteName(r.midi)),
       el('span', {}, r.voiced ? `${r.bias > 0 ? '+' : ''}${r.bias} cents` : 'sin voz'),
-      el('span', {}, `⏱ ${secs(r.held)}`),
+      el('span', { title: 'Tiempo sostenido' }, `⏱ ${secs(r.held)}`),
+      el('span', { title: 'Lo que tardaste en afinar' }, r.entry === null ? '🎯 —' : `🎯 ${secs(r.entry)}`),
       el('span', { style: `color:${scoreColor(r.score)}` }, String(r.score)),
     ))),
     el('div.row', {}, button('Repetir', () => play(level.id)), button('Continuar', levelsScreen, '.primary')),

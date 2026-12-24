@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHold, toleranceFor } from '../js/hold.js';
+import { tipsFor } from '../js/coach.js';
 import { detectPitch } from '../js/pitch.js';
 import { centsOff, midiToFreq, noteName } from '../js/music.js';
 import { scoreNote, starsFor } from '../js/scoring.js';
@@ -184,4 +185,15 @@ test('salir a la mitad guarda las notas sin dar estrellas', () => {
   assert.equal(s.achievements.first, undefined);
   assert.equal(streak(s, '2026-03-01'), 1);
   assert.equal(sanitize(JSON.parse(JSON.stringify(s))).history[0].partial, true);
+});
+
+test('los consejos responden a lo medido', () => {
+  const r = (midi, extra = {}) => ({ midi, voiced: true, score: 90, bias: 0, spread: 5, entry: 0.5, ...extra });
+  assert.match(tipsFor([])[0], /No escuché/);
+  assert.match(tipsFor([r(60), r(62)])[0], /Buen centro/);
+  assert.match(tipsFor([r(60, { bias: 30 })])[0], /agudo/);
+  assert.match(tipsFor([r(60, { spread: 40 })])[0], /se te mueve/);
+  assert.match(tipsFor([r(60, { entry: 4 })])[0], /demoras/);
+  assert.match(tipsFor([r(50), r(52), r(70, { score: 40 }), r(72, { score: 40 })])[0], /agudas/);
+  assert.equal(tipsFor([r(60, { bias: -30, spread: 40, entry: 4 })]).length, 3);
 });

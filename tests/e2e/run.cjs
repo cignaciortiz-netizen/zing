@@ -56,6 +56,7 @@ test('nivel 1 completo y desbloqueo', async (page) => {
   await page.getByRole('button', { name: 'Nivel 1: Primera nota' }).click();
   await page.getByRole('button', { name: 'Continuar' }).waitFor({ timeout: 60000 });
   await page.screenshot({ path: path.join(OUT, 'resultado.png'), fullPage: true });
+  await page.getByText('💡').first().waitFor();
   const s = await saved(page);
   assert.equal(s.stars[1], 3);
   await page.getByRole('button', { name: 'Continuar' }).click();
