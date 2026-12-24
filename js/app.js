@@ -11,6 +11,7 @@ import { keepAwake } from './wake.js';
 import { tipsFor } from './coach.js';
 
 const KEY = 'zing-state';
+const VERSION = '6 (24 dic)';
 const main = document.querySelector('main');
 const nav = document.querySelector('nav');
 const hud = document.querySelector('header');
@@ -684,6 +685,7 @@ function profileScreen() {
         levelsScreen();
       }, '.danger'),
     ),
+    el('p', {}, `Zing · versión ${VERSION}`),
   );
 }
 

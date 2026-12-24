@@ -178,6 +178,19 @@ test('la pantalla queda encendida solo mientras cantas', async (page) => {
   await page.waitForFunction(() => window.locks === 0);
 });
 
+test('al actualizar se borran las versiones viejas', async (page) => {
+  await page.evaluate(async () => {
+    for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+    for (const k of await caches.keys()) await caches.delete(k);
+    await caches.open('zing-v1');
+  });
+  await page.reload();
+  await page.waitForFunction(async () => {
+    const keys = await caches.keys();
+    return keys.length === 1 && keys[0] !== 'zing-v1';
+  });
+});
+
 test('funciona sin conexión', async (page, context) => {
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
