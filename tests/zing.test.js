@@ -168,3 +168,10 @@ test('la exigencia cambia el margen', () => {
   assert.ok(toleranceFor(30, 'experto') < toleranceFor(30, 'exigente'));
   assert.ok(toleranceFor(30, 'suave') > toleranceFor(30, 'exigente'));
 });
+
+test('un respaldo con rangos o notas imposibles no rompe los ejercicios', () => {
+  assert.deepEqual(sanitize({ range: { low: 48.4, high: 63.6 } }).range, { low: 48, high: 64 });
+  assert.equal(sanitize({ range: { low: -900, high: 5000 } }).range, null);
+  assert.equal(sanitize({ range: { low: 60, high: 60.2 } }).range, null);
+  assert.deepEqual(sanitize({ notes: { 999: { recent: [50] } } }).notes, {});
+});

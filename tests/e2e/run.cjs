@@ -114,6 +114,21 @@ test('datos guardados dañados no rompen la app', async (page) => {
   await page.getByRole('button', { name: 'Medir mi voz' }).waitFor();
 });
 
+test('si no se puede guardar, avisa una vez y sigue', async (page) => {
+  await seed(page);
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('lleno'); }; });
+  const avisos = [];
+  page.removeAllListeners('dialog');
+  page.on('dialog', (d) => { avisos.push(d.message()); d.accept(); });
+  await nav(page, 'profile');
+  const box = page.getByRole('checkbox', { name: /otra octava/ });
+  await box.click();
+  await box.click();
+  assert.equal(avisos.length, 1);
+  await nav(page, 'levels');
+  await page.getByRole('button', { name: 'Nivel 1: Primera nota' }).waitFor();
+});
+
 test('funciona sin conexión', async (page, context) => {
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();

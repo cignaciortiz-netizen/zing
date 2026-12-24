@@ -150,9 +150,9 @@ export function sanitize(raw) {
   const num = (v, d = 0) => (Number.isFinite(v) ? v : d);
   const nums = (a) => (Array.isArray(a) ? a.filter(Number.isFinite) : []);
 
-  if (Number.isFinite(raw.range?.low) && Number.isFinite(raw.range?.high) && raw.range.high > raw.range.low) {
-    s.range = { low: raw.range.low, high: raw.range.high };
-  }
+  // Solo notas que una persona puede cantar; con datos raros se vuelve a medir.
+  const low = Math.round(raw.range?.low), high = Math.round(raw.range?.high);
+  if (low >= 28 && high <= 100 && high > low) s.range = { low, high };
   s.anyOctave = raw.anyOctave !== false;
   if (SECONDS.includes(raw.seconds)) s.seconds = raw.seconds;
   if (PHRASE_SECONDS.includes(raw.phraseSeconds)) s.phraseSeconds = raw.phraseSeconds;
@@ -164,7 +164,7 @@ export function sanitize(raw) {
   }
   for (const [midi, n] of Object.entries(raw.notes ?? {})) {
     const recent = nums(n?.recent);
-    if (!Number.isInteger(Number(midi)) || !recent.length) continue;
+    if (!Number.isInteger(Number(midi)) || midi < 0 || midi > 127 || !recent.length) continue;
     s.notes[midi] = {
       count: Math.max(recent.length, num(n.count)),
       total: num(n.total),

@@ -24,7 +24,16 @@ function load() {
     return freshState();
   }
 }
-const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+let warned = false;
+function save() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+  } catch {
+    // Modo privado o almacenamiento lleno: la app sigue, pero avisa una vez.
+    if (!warned) alert('No pude guardar tu progreso en este navegador. Revisa que no esté en modo privado.');
+    warned = true;
+  }
+}
 
 /** Crea un elemento: el('button.btn', {onclick}, 'texto', hijo) */
 function el(spec, props = {}, ...children) {
