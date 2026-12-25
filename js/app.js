@@ -13,6 +13,17 @@ import { tipsFor } from './coach.js';
 const KEY = 'zing-state';
 const VERSION = '7 (24 dic)';
 const main = document.querySelector('main');
+const announcer = document.getElementById('announcer');
+
+/** Aviso para lectores de pantalla: solo cuando cambia el mensaje, no en cada cuadro. */
+let lastSaid = '', saidAt = 0;
+function say(text) {
+  const now = performance.now();
+  if (text === lastSaid || now - saidAt < 1200) return;
+  lastSaid = text;
+  saidAt = now;
+  announcer.textContent = text;
+}
 const nav = document.querySelector('nav');
 const hud = document.querySelector('header');
 
@@ -95,7 +106,11 @@ function show(tab, ...content) {
   else if (tab !== null && history.state?.zing) history.back();
   renderHud();
   nav.hidden = tab === null;
-  for (const b of nav.children) b.classList.toggle('on', b.dataset.tab === tab);
+  for (const b of nav.children) {
+    b.classList.toggle('on', b.dataset.tab === tab);
+    if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  }
   main.replaceChildren(...content.flat().filter(Boolean));
   window.scrollTo(0, 0);
 }
@@ -211,9 +226,9 @@ async function play(levelId) {
   const progress = bar(0);
   const big = el('div.bignote', {}, '…');
   const chips = el('div.phrase');
-  const status = el('p.status', { role: 'status' }, 'Prepárate');
+  const status = el('p.status', {}, 'Prepárate');
   const clock = el('div.clock');
-  const canvas = el('canvas', { width: 600, height: 240 });
+  const canvas = el('canvas', { width: 600, height: 240, 'aria-label': 'Gráfico de tu afinación' });
   const holdBar = bar(0);
   const dots = el('div.dots', {}, notes.map((n) => el('span', { title: noteName(n) })));
   let skip = false, replay = false;
@@ -285,6 +300,7 @@ async function play(levelId) {
         mark(j);
         big.textContent = noteName(midi);
         status.textContent = phrase.length > 1 ? `🎤 Tu turno: parte en ${noteName(midi)}` : '🎤 ¡Canta y sostén!';
+        say(`Tu turno: ${noteName(midi)}`);
         last = performance.now();
         continue;
       }
@@ -318,6 +334,7 @@ async function play(levelId) {
       } else if (voiced) {
         status.textContent = '😮‍💨 Respira y vuelve a la nota';
       }
+      if (p) say(current.inTune ? 'Afinado' : current.smooth > 0 ? 'Baja' : 'Sube');
       draw(canvas, trace, tolerance);
       tick(current.held, current.best);
     }
@@ -328,6 +345,8 @@ async function play(levelId) {
     dots.children[i].style.background = r.voiced ? scoreColor(r.score) : '#555';
     big.style.color = r.voiced ? scoreColor(r.score) : '';
     status.textContent = current.done ? `✅ ¡Sostenida! ${r.score} puntos` : r.voiced ? `${r.score} puntos` : 'Nota saltada';
+    saidAt = 0;
+    say(status.textContent);
     await sleep(j < phrase.length - 1 ? 250 : 900);
     if (mine !== run) return;
   }

@@ -68,6 +68,7 @@ test('control de voz por frases', async (page) => {
   await page.getByRole('button', { name: /Control de voz/ }).click();
   await page.getByRole('button', { name: 'Nivel 1: Ida y vuelta' }).click();
   await page.locator('.phrase span').first().waitFor();
+  await page.locator('#announcer', { hasText: /Tu turno|Sube|Baja|Afinado/ }).waitFor({ state: 'attached' });
   assert.equal(await page.locator('.phrase span').count(), 2);
   await page.getByRole('button', { name: /Repetir frase/ }).click();
   await page.screenshot({ path: path.join(OUT, 'eco.png') });
