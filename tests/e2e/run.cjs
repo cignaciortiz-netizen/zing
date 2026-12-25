@@ -299,6 +299,15 @@ test('avisa un récord de aguante', async (page) => {
   await page.getByText('Tu mayor aguante').waitFor();
 });
 
+test('calentamiento de respiración completo', async (page) => {
+  await page.clock.install();
+  await seed(page);
+  await page.getByRole('button', { name: /Calentar/ }).click();
+  await page.getByText('Toma aire').waitFor();
+  for (let i = 0; i < 70; i++) await page.clock.runFor(1000);
+  await page.getByText('Listo. Ahora a cantar').waitFor();
+});
+
 test('funciona sin conexión', async (page, context) => {
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();

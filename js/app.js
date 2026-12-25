@@ -9,6 +9,7 @@ import {
 } from './progress.js';
 import { keepAwake } from './wake.js';
 import { tipsFor } from './coach.js';
+import { WARMUP } from './warmup.js';
 
 const KEY = 'zing-state';
 const VERSION = '7 (24 dic)';
@@ -146,6 +147,7 @@ function levelsScreen() {
       el('div.row', {}, el('strong', {}, 'Meta de hoy'), el('span', {}, `${Math.min(today, DAILY_GOAL)}/${DAILY_GOAL} notas${today >= DAILY_GOAL ? ' ✅' : ''}`)),
       bar(today / DAILY_GOAL),
     ),
+    button('🫁 Calentar la respiración (1 min)', warmupScreen, '.wide'),
     difficulty(),
     hard.length > 0 && el('div.card', {},
       el('strong', {}, 'Refuerzo'),
@@ -166,6 +168,32 @@ function levelsScreen() {
       );
     })),
   );
+}
+
+/* ---------- Calentamiento ---------- */
+
+async function warmupScreen() {
+  const text = el('p.status', { role: 'status' });
+  const count = el('div.bignote.huge');
+  const progress = bar(0);
+  show(null, el('div.row', {}, button('✕ Salir', levelsScreen)),
+    el('div.card.center', {}, el('h2', {}, 'Calentamiento'), text, count, progress,
+      el('p', {}, 'Si te mareas, respira normal y descansa.')));
+  const mine = run;
+  keepAwake(true);
+  for (const [i, step] of WARMUP.entries()) {
+    text.textContent = step.text;
+    progress.firstChild.style.width = `${(i / WARMUP.length) * 100}%`;
+    for (let left = step.seconds; left > 0; left--) {
+      count.textContent = String(left);
+      await sleep(1000);
+      if (mine !== run) return;
+    }
+  }
+  progress.firstChild.style.width = '100%';
+  text.textContent = '✅ Listo. Ahora a cantar.';
+  count.textContent = '🎤';
+  keepAwake(false);
 }
 
 /* ---------- Ejercicio ---------- */
