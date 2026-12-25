@@ -73,6 +73,9 @@ function leave() {
   hook?.();
 }
 window.addEventListener('pagehide', leave);
+window.addEventListener('popstate', () => {
+  if (nav.hidden) levelsScreen();
+});
 
 let interruptions = 0; // veces que la app pasó a segundo plano
 document.addEventListener('visibilitychange', () => {
@@ -87,6 +90,9 @@ function show(tab, ...content) {
   stopNote();
   leave();
   keepAwake(false);
+  // Las pantallas sin menú agregan un paso al historial, para que "atrás" vuelva a Niveles.
+  if (tab === null && !history.state?.zing) history.pushState({ zing: true }, '');
+  else if (tab !== null && history.state?.zing) history.back();
   renderHud();
   nav.hidden = tab === null;
   for (const b of nav.children) b.classList.toggle('on', b.dataset.tab === tab);

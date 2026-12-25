@@ -225,6 +225,20 @@ test('el progreso guardado con la primera versión sigue cargando', async (page)
   await page.getByText('Mapa de tu voz').waitFor();
 });
 
+test('el botón atrás vuelve a Niveles sin salir de la app', async (page) => {
+  await seed(page);
+  for (let i = 0; i < 2; i++) {
+    await page.getByRole('button', { name: 'Nivel 1: Primera nota' }).click();
+    await page.locator('.dots span').first().waitFor();
+    await page.goBack();
+    await page.getByRole('button', { name: 'Nivel 1: Primera nota' }).waitFor();
+  }
+  // Salir con el botón de la app no deja pasos de sobra en el historial.
+  await page.getByRole('button', { name: 'Nivel 1: Primera nota' }).click();
+  await page.getByRole('button', { name: '✕ Salir' }).click();
+  await page.waitForFunction(() => !history.state?.zing);
+});
+
 test('funciona sin conexión', async (page, context) => {
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
