@@ -25,7 +25,25 @@ Pruebas unitarias y de navegador (Chromium, micrófono simulado con un La3).
 - El medidor de timbre solo con sonido sintético: falta ver si el twang de una voz real mueve el número.
 - Bloqueo de pantalla e "ir a otra app": solo simulados.
 
+## Noche 2 (25 de diciembre de 2026)
+
+1. El botón "atrás" del celular vuelve a Niveles en vez de salir de la app.
+2. Accesibilidad: avisos para lector de pantalla sin repetición, más contraste, foco visible, menos movimiento.
+3. Tocar una nota del mapa de Progreso la pone a practicar.
+4. Repasar solo las notas falladas.
+5. Botón de pausa.
+6. Nota guía continua para audífonos (esas sesiones no dan estrellas ni cambian estadísticas).
+7. Récords de aguante.
+8. Calentamiento de respiración guiado.
+9. Aviso de descanso tras 10 minutos cantando.
+10. Reto del día con XP extra.
+
+Revisión final: Niveles más compacto, botones del ejercicio en una línea y el Afinador recupera el micrófono al volver de otra app.
+
+### No probado
+- Voz real, celulares reales y Safari/iPhone.
+- Nota guía con audífonos reales: falta ver si el volumen acompaña sin tapar tu voz.
+- Botón "atrás" probado en Chromium, no con el gesto de iPhone.
+
 ## Pendientes
-- Accesibilidad: el mensaje de "sube/baja" se anuncia demasiado seguido en lectores de pantalla.
 - "Enséñale tu voz" (grabar ejemplos etiquetados): esperando que el usuario lo pida.
-- Botón "atrás" del celular dentro de un ejercicio.

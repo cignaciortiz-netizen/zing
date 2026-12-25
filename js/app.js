@@ -13,7 +13,7 @@ import { WARMUP } from './warmup.js';
 import { dailyLevel, claimDaily, DAILY_BONUS } from './daily.js';
 
 const KEY = 'zing-state';
-const VERSION = '7 (24 dic)';
+const VERSION = '8 (25 dic)';
 const main = document.querySelector('main');
 const announcer = document.getElementById('announcer');
 
@@ -149,11 +149,9 @@ function levelsScreen() {
       el('div.row', {}, el('strong', {}, 'Meta de hoy'), el('span', {}, `${Math.min(today, DAILY_GOAL)}/${DAILY_GOAL} notas${today >= DAILY_GOAL ? ' ✅' : ''}`)),
       bar(today / DAILY_GOAL),
     ),
-    button('🫁 Calentar la respiración (1 min)', warmupScreen, '.wide'),
-    el('div.card', {},
-      el('strong', {}, '🗓️ Reto del día'),
-      el('p', {}, state.daily === dayKey() ? '✅ Cumplido. Mañana hay uno nuevo.' : `4 frases nuevas cada día. Con 60 puntos ganas ${DAILY_BONUS} XP extra.`),
-      button('Hacer el reto', () => play(dailyLevel(dayKey()))),
+    el('div.two.actions', {},
+      button('🫁 Calentar (1 min)', warmupScreen),
+      button(state.daily === dayKey() ? '🗓️ Reto cumplido ✅' : `🗓️ Reto del día +${DAILY_BONUS} XP`, () => play(dailyLevel(dayKey()))),
     ),
     difficulty(),
     hard.length > 0 && el('div.card', {},
@@ -294,7 +292,7 @@ async function play(what) {
   show(null,
     el('div.row', {}, button('✕ Salir', levelsScreen), el('span', {}, `Margen ±${tolerance} cents`)),
     title, progress, big, chips, status, canvas, clock, holdBar, dots,
-    el('div.row', {}, button(level.echo ? '🔊 Repetir frase' : '🔊 Repetir nota', () => (replay = true)), pauseButton, button('Saltar ›', () => {
+    el('div.row.controls', {}, button(level.echo ? '🔊 Repetir frase' : '🔊 Repetir nota', () => (replay = true)), pauseButton, button('Saltar ›', () => {
       setPaused(false);
       skip = true;
     })),
@@ -635,8 +633,15 @@ async function tunerScreen() {
     start.hidden = true;
     timbre.hidden = false;
     const trace = [];
+    let seen = interruptions;
     while (mine === run) {
       await frame();
+      if (mine === run && seen !== interruptions) {
+        // Al volver de otra app el micrófono puede haber quedado cerrado.
+        seen = interruptions;
+        capture = null;
+        if (!(await micForThisScreen())) break;
+      }
       if (capture) {
         const t = readTimbre();
         // ~3 segundos de voz a 60 cuadros por segundo.

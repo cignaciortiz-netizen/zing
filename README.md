@@ -12,7 +12,9 @@ Web para afinar la voz con ejercicios por niveles. Escucha una nota, cántala, y
 - **Progreso**: puntaje por sesión, mapa de notas, las que mejor y peor te salen, si tiendes a irte agudo o grave, y cuánto mejoraste en cada una.
 - **Refuerzo**: un entrenamiento armado con tus notas más difíciles.
 - **Consejos** según lo que midió en tu sesión, y cuánto tardas en afinar.
-- **Calendario** de los últimos 14 días.
+- **Calendario** de los últimos 14 días y **récords de aguante**.
+- **Reto del día**, **calentamiento** de respiración y aviso de descanso.
+- **Pausa**, **nota guía** para audífonos, repaso de las notas falladas y práctica de cualquier nota desde el mapa.
 - **Afinador libre**, medidor experimental de **brillo y aire**, y respaldo de tu progreso.
 
 ## Gamificación

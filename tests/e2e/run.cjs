@@ -310,7 +310,7 @@ test('calentamiento de respiración completo', async (page) => {
 
 test('reto del día abre con 4 frases', async (page) => {
   await seed(page);
-  await page.getByRole('button', { name: 'Hacer el reto' }).click();
+  await page.getByRole('button', { name: /Reto del día/ }).click();
   await page.getByRole('heading', { name: 'Reto del día' }).waitFor();
   assert.equal(await page.locator('.dots span').count(), 12);
   assert.equal(await page.locator('.phrase span').count(), 3);
@@ -333,6 +333,11 @@ test('cabe en la pantalla de un celular', async (page) => {
     const extra = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(extra <= 0, `${tab}: sobran ${extra}px`);
   }
+  await nav(page, 'levels');
+  await page.getByRole('button', { name: 'Nivel 1: Primera nota' }).click();
+  await page.locator('.controls').waitFor();
+  const heights = await page.locator('.controls .btn').evaluateAll((b) => b.map((x) => x.offsetHeight));
+  assert.ok(Math.max(...heights) < 50, `botones partidos: ${heights}`);
 });
 
 /* ---------- Ejecución ---------- */
