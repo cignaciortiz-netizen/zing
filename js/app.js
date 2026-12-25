@@ -1,4 +1,4 @@
-import { openMic, closeMic, readPitch, readTimbre, playNote, stopNote } from './audio.js';
+import { openMic, closeMic, readPitch, readTimbre, playNote, stopNote, startGuide, stopGuide } from './audio.js';
 import { centsOff, freqToMidi, noteName } from './music.js';
 import { LEVELS, getLevel, buildPhrases, customLevel } from './levels.js';
 import { scoreNote, holdScore, failedNotes } from './scoring.js';
@@ -240,6 +240,22 @@ async function play(what) {
     if (paused) stopNote();
   }
 
+  // Nota guía continua. Si se usa una vez, la sesión cuenta como práctica.
+  let guideOn = false, assisted = false, sounding = null;
+  const guideButton = button('🎧 Nota guía: no', () => {
+    guideOn = !guideOn;
+    assisted ||= guideOn;
+    guideButton.textContent = `🎧 Nota guía: ${guideOn ? 'sí' : 'no'}`;
+    guideButton.setAttribute('aria-pressed', guideOn);
+    guideNote.hidden = !guideOn;
+    if (!guideOn) silence();
+  });
+  const guideNote = el('p', { hidden: true }, 'Usa audífonos: por el parlante, el micrófono la capta. Con guía no se suman estrellas ni cambian tus estadísticas.');
+  const silence = () => {
+    sounding = null;
+    stopGuide();
+  };
+
   show(null,
     el('div.row', {}, button('✕ Salir', levelsScreen), el('span', {}, `Margen ±${tolerance} cents`)),
     title, progress, big, chips, status, canvas, clock, holdBar, dots,
@@ -247,12 +263,13 @@ async function play(what) {
       setPaused(false);
       skip = true;
     })),
+    el('div.row', {}, guideButton), guideNote,
   );
   const mine = run;
   keepAwake(true);
   onLeave = () => {
     if (!results.length) return;
-    recordSession(state, level.id, results, new Date(), { partial: true });
+    recordSession(state, level.id, results, new Date(), { partial: true, assisted });
     save();
   };
 
@@ -304,6 +321,7 @@ async function play(what) {
     while (!current.done && !skip) {
       if (replay) {
         replay = false;
+        silence();
         hold.reset();
         tick(0, current.best);
         if (!(await listenTo(phrase))) return;
@@ -318,6 +336,7 @@ async function play(what) {
       if (mine !== run) return;
       if (paused) {
         status.textContent = '⏸ En pausa';
+        silence();
         while (paused && mine === run) await frame();
         if (mine !== run) return;
         replay = !skip; // al seguir se escucha de nuevo y la cuenta parte de cero
@@ -327,6 +346,7 @@ async function play(what) {
       if (seen !== interruptions) {
         // Volviste tras bloquear o cambiar de app: se escucha de nuevo y la cuenta parte de cero.
         seen = interruptions;
+        silence();
         if (!(await micForThisScreen())) return levelsScreen();
         replay = true;
         continue;
@@ -335,6 +355,10 @@ async function play(what) {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
 
+      if (guideOn && sounding !== midi) {
+        startGuide(midi);
+        sounding = midi;
+      }
       const p = readPitch();
       const cents = p ? centsOff(p.freq, midi, state.anyOctave) : null;
       if (p) {
@@ -357,6 +381,7 @@ async function play(what) {
       tick(current.held, current.best);
     }
 
+    silence();
     const s = scoreNote(samples, tolerance);
     const r = { midi, ...s, entry, held: current.best, score: current.done ? s.score : holdScore(s.score, current.best, target) };
     results.push(r);
@@ -370,9 +395,9 @@ async function play(what) {
   }
 
   onLeave = null;
-  const summary = recordSession(state, level.id, results);
+  const summary = recordSession(state, level.id, results, new Date(), { assisted });
   save();
-  resultScreen(level, results, summary, target);
+  resultScreen(level, results, summary, target, assisted);
 }
 
 /** Dibuja la traza de la voz; la franja verde es la zona afinada. */
@@ -406,19 +431,20 @@ function draw(canvas, trace, tolerance) {
   }
 }
 
-function resultScreen(level, results, summary, target) {
+function resultScreen(level, results, summary, target, assisted) {
   closeMic();
   const failed = failedNotes(results, target);
   show(null,
     el('div.card.center', {},
       el('h2', {}, level.name),
-      level.id > 0 && el('div.bigstars', {}, starText(summary.stars)),
+      !assisted && level.id > 0 && el('div.bigstars', {}, starText(summary.stars)),
       el('div.bignote', { style: `color:${scoreColor(summary.score)}` }, String(summary.score)),
       el('p', {}, `+${summary.xp} XP`),
       tipsFor(results).map((tip) => el('p', {}, `💡 ${tip}`)),
       summary.unlocked && el('p.unlock', {}, `🔓 Desbloqueaste: ${getLevel(summary.unlocked).name}`),
       summary.achievements.map((a) => el('p.unlock', {}, `${a.icon} Logro: ${a.name}`)),
-      level.id > 0 && summary.stars === 0 && el('p', {}, 'Necesitas 60 puntos para pasar. ¡Otra vez!'),
+      assisted && el('p', {}, '🎧 Con nota guía es práctica: no suma estrellas ni cambia tus estadísticas.'),
+      !assisted && level.id > 0 && summary.stars === 0 && el('p', {}, 'Necesitas 60 puntos para pasar. ¡Otra vez!'),
     ),
     el('div.card', {}, el('p', {}, '⏱ tiempo sostenido · 🎯 lo que tardaste en afinar'), results.map((r) => el('div.row', {},
       el('strong', {}, noteName(r.midi)),

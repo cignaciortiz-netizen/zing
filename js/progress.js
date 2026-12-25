@@ -88,9 +88,10 @@ export const ACHIEVEMENTS = [
  * @param {object} state se modifica
  * @param {number} levelId 0 para la práctica de refuerzo
  * @param {{midi:number, voiced:boolean, score:number, bias:number}[]} results
+ * assisted: se usó la nota guía; es práctica y no cambia estrellas ni estadísticas por nota.
  * partial: se salió a la mitad; cuentan las notas y la racha, no las estrellas ni el gráfico.
  */
-export function recordSession(state, levelId, results, now = new Date(), { partial = false } = {}) {
+export function recordSession(state, levelId, results, now = new Date(), { partial = false, assisted = false } = {}) {
   const sung = results.filter((r) => r.voiced);
   if (!sung.length) return { score: 0, stars: 0, xp: 0, unlocked: null, achievements: [] };
 
@@ -98,7 +99,8 @@ export function recordSession(state, levelId, results, now = new Date(), { parti
   const score = Math.round(results.reduce((a, r) => a + r.score, 0) / results.length);
   const today = dayKey(now);
 
-  for (const r of sung) {
+  partial ||= assisted;
+  for (const r of assisted ? [] : sung) {
     const n = (state.notes[r.midi] ??= { count: 0, total: 0, bias: 0, best: 0, first: [], recent: [] });
     n.count++;
     n.total += r.score;

@@ -277,6 +277,18 @@ test('pausa: no corre el tiempo y al seguir repite la nota', async (page) => {
   assert.match(await page.locator('.clock').innerText(), /^0\.0 s/);
 });
 
+test('nota guía: se puede encender y la sesión cuenta como práctica', async (page) => {
+  await seed(page);
+  await page.getByRole('button', { name: 'Nivel 1: Primera nota' }).click();
+  await page.getByRole('button', { name: /Nota guía: no/ }).click();
+  await page.getByText('Usa audífonos').waitFor();
+  await page.getByRole('button', { name: 'Continuar' }).waitFor({ timeout: 60000 });
+  await page.getByText('Con nota guía es práctica').waitFor();
+  const s = await saved(page);
+  assert.equal(s.stars[1], undefined);
+  assert.deepEqual(s.notes, {});
+});
+
 test('funciona sin conexión', async (page, context) => {
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();

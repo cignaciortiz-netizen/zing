@@ -227,3 +227,12 @@ test('el repaso junta solo las notas falladas, sin repetir', () => {
   const r = (midi, score, held = 5, voiced = true) => ({ midi, score, held, voiced });
   assert.deepEqual(failedNotes([r(60, 90), r(62, 50), r(62, 40), r(64, 90, 2), r(65, 0, 0, false)], 5), [62, 64, 65]);
 });
+
+test('con nota guía no hay estrellas ni cambian las notas', () => {
+  const s = freshState();
+  const out = recordSession(s, 1, [result(60, 100)], day(1), { assisted: true });
+  assert.equal(out.stars, 0);
+  assert.deepEqual(s.notes, {});
+  assert.equal(s.history[0].partial, true);
+  assert.ok(s.xp > 0);
+});
