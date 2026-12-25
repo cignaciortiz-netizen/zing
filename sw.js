@@ -1,7 +1,7 @@
 // Red primero (para recibir actualizaciones) y caché como respaldo sin conexión.
 const CACHE = 'zing-v7';
 const FILES = ['./', 'index.html', 'css/styles.css', 'icon.svg', 'manifest.webmanifest',
-  'js/app.js', 'js/audio.js', 'js/coach.js', 'js/hold.js', 'js/levels.js', 'js/music.js', 'js/pitch.js', 'js/progress.js', 'js/scoring.js', 'js/timbre.js', 'js/wake.js', 'js/warmup.js'];
+  'js/app.js', 'js/audio.js', 'js/coach.js', 'js/daily.js', 'js/hold.js', 'js/levels.js', 'js/music.js', 'js/pitch.js', 'js/progress.js', 'js/scoring.js', 'js/timbre.js', 'js/wake.js', 'js/warmup.js'];
 
 // 'reload' y 'no-cache' evitan quedarse con la copia vieja que guarda el navegador.
 self.addEventListener('install', (e) => {

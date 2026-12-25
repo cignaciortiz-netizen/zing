@@ -21,6 +21,7 @@ export const freshState = () => ({
   notes: {}, // midi -> {count, total, bias, best, first:[], recent:[]}
   history: [], // {at, day, level, score, sung}
   achievements: {}, // id -> fecha
+  daily: null, // último día en que se ganó el reto
 });
 
 export const dayKey = (date = new Date()) =>
@@ -174,6 +175,7 @@ export function sanitize(raw) {
   const low = Math.round(raw.range?.low), high = Math.round(raw.range?.high);
   if (low >= 28 && high <= 100 && high > low) s.range = { low, high };
   s.anyOctave = raw.anyOctave !== false;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw.daily)) s.daily = raw.daily;
   if (SECONDS.includes(raw.seconds)) s.seconds = raw.seconds;
   if (PHRASE_SECONDS.includes(raw.phraseSeconds)) s.phraseSeconds = raw.phraseSeconds;
   if (Object.hasOwn(MARGINS, raw.margin)) s.margin = raw.margin;

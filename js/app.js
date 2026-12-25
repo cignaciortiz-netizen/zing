@@ -5,11 +5,12 @@ import { scoreNote, holdScore, failedNotes } from './scoring.js';
 import { createHold, toleranceFor, SECONDS, PHRASE_SECONDS } from './hold.js';
 import {
   freshState, sanitize, recordSession, rankFor, streak, sungToday, isUnlocked,
-  noteStats, hardestNotes, fullSessions, activity, ACHIEVEMENTS, DAILY_GOAL,
+  noteStats, hardestNotes, fullSessions, activity, dayKey, ACHIEVEMENTS, DAILY_GOAL,
 } from './progress.js';
 import { keepAwake } from './wake.js';
 import { tipsFor, restTip } from './coach.js';
 import { WARMUP } from './warmup.js';
+import { dailyLevel, claimDaily, DAILY_BONUS } from './daily.js';
 
 const KEY = 'zing-state';
 const VERSION = '7 (24 dic)';
@@ -149,6 +150,11 @@ function levelsScreen() {
       bar(today / DAILY_GOAL),
     ),
     button('🫁 Calentar la respiración (1 min)', warmupScreen, '.wide'),
+    el('div.card', {},
+      el('strong', {}, '🗓️ Reto del día'),
+      el('p', {}, state.daily === dayKey() ? '✅ Cumplido. Mañana hay uno nuevo.' : `4 frases nuevas cada día. Con 60 puntos ganas ${DAILY_BONUS} XP extra.`),
+      button('Hacer el reto', () => play(dailyLevel(dayKey()))),
+    ),
     difficulty(),
     hard.length > 0 && el('div.card', {},
       el('strong', {}, 'Refuerzo'),
@@ -426,6 +432,7 @@ async function play(what) {
 
   onLeave = null;
   const summary = recordSession(state, level.id, results, new Date(), { assisted });
+  if (level.daily && !assisted) summary.bonus = claimDaily(state, summary.score, dayKey());
   save();
   resultScreen(level, results, summary, target, assisted);
 }
@@ -472,6 +479,7 @@ function resultScreen(level, results, summary, target, assisted) {
       !assisted && level.id > 0 && el('div.bigstars', {}, starText(summary.stars)),
       el('div.bignote', { style: `color:${scoreColor(summary.score)}` }, String(summary.score)),
       el('p', {}, `+${summary.xp} XP`),
+      summary.bonus > 0 && el('p.unlock', {}, `🗓️ Reto del día cumplido: +${summary.bonus} XP`),
       rest && el('p.unlock', {}, rest),
       tipsFor(results).map((tip) => el('p', {}, `💡 ${tip}`)),
       summary.records.map((r) => el('p.unlock', {}, `🏅 Récord de aguante en ${noteName(r.midi)}: ${secs(r.held)}`)),

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHold, toleranceFor } from '../js/hold.js';
 import { brightness, cleanliness } from '../js/timbre.js';
+import { dailyLevel, claimDaily } from '../js/daily.js';
 import { tipsFor, restTip, REST_AFTER } from '../js/coach.js';
 import { detectPitch } from '../js/pitch.js';
 import { centsOff, midiToFreq, noteName } from '../js/music.js';
@@ -248,4 +249,17 @@ test('récord de aguante solo al superar la marca anterior', () => {
 test('sugiere descansar tras 10 minutos cantando', () => {
   assert.equal(restTip(REST_AFTER - 1), null);
   assert.match(restTip(REST_AFTER), /10 minutos/);
+});
+
+test('el reto es igual todo el día, cabe en el rango y premia una vez', () => {
+  assert.deepEqual(dailyLevel('2026-12-25'), dailyLevel('2026-12-25'));
+  assert.notDeepEqual(dailyLevel('2026-12-25').patterns, dailyLevel('2026-12-26').patterns);
+  const phrases = buildPhrases(dailyLevel('2026-12-25'), { low: 50, high: 57 });
+  assert.equal(phrases.length, 4);
+  assert.ok(phrases.flat().every((n) => n >= 50 && n <= 57));
+  const s = freshState();
+  assert.equal(claimDaily(s, 40, '2026-12-25'), 0);
+  assert.equal(claimDaily(s, 80, '2026-12-25'), 50);
+  assert.equal(claimDaily(s, 90, '2026-12-25'), 0);
+  assert.equal(sanitize(JSON.parse(JSON.stringify(s))).daily, '2026-12-25');
 });

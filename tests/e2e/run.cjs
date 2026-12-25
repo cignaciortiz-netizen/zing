@@ -308,6 +308,14 @@ test('calentamiento de respiración completo', async (page) => {
   await page.getByText('Listo. Ahora a cantar').waitFor();
 });
 
+test('reto del día abre con 4 frases', async (page) => {
+  await seed(page);
+  await page.getByRole('button', { name: 'Hacer el reto' }).click();
+  await page.getByRole('heading', { name: 'Reto del día' }).waitFor();
+  assert.equal(await page.locator('.dots span').count(), 12);
+  assert.equal(await page.locator('.phrase span').count(), 3);
+});
+
 test('funciona sin conexión', async (page, context) => {
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
