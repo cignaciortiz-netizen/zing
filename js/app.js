@@ -232,12 +232,21 @@ async function play(what) {
   const canvas = el('canvas', { width: 600, height: 240, 'aria-label': 'Gráfico de tu afinación' });
   const holdBar = bar(0);
   const dots = el('div.dots', {}, notes.map((n) => el('span', { title: noteName(n) })));
-  let skip = false, replay = false;
+  let skip = false, replay = false, paused = false;
+  const pauseButton = button('⏸ Pausa', () => setPaused(!paused));
+  function setPaused(value) {
+    paused = value;
+    pauseButton.textContent = paused ? '▶️ Seguir' : '⏸ Pausa';
+    if (paused) stopNote();
+  }
 
   show(null,
     el('div.row', {}, button('✕ Salir', levelsScreen), el('span', {}, `Margen ±${tolerance} cents`)),
     title, progress, big, chips, status, canvas, clock, holdBar, dots,
-    el('div.row', {}, button(level.echo ? '🔊 Repetir frase' : '🔊 Repetir nota', () => (replay = true)), button('Saltar ›', () => (skip = true))),
+    el('div.row', {}, button(level.echo ? '🔊 Repetir frase' : '🔊 Repetir nota', () => (replay = true)), pauseButton, button('Saltar ›', () => {
+      setPaused(false);
+      skip = true;
+    })),
   );
   const mine = run;
   keepAwake(true);
@@ -307,6 +316,14 @@ async function play(what) {
       }
       await frame();
       if (mine !== run) return;
+      if (paused) {
+        status.textContent = '⏸ En pausa';
+        while (paused && mine === run) await frame();
+        if (mine !== run) return;
+        replay = !skip; // al seguir se escucha de nuevo y la cuenta parte de cero
+        last = performance.now();
+        continue;
+      }
       if (seen !== interruptions) {
         // Volviste tras bloquear o cambiar de app: se escucha de nuevo y la cuenta parte de cero.
         seen = interruptions;

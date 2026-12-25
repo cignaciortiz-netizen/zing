@@ -263,6 +263,20 @@ test('repasar solo las notas falladas', async (page) => {
   await page.getByRole('heading', { name: 'Repaso' }).waitFor();
 });
 
+test('pausa: no corre el tiempo y al seguir repite la nota', async (page) => {
+  await seed(page, { seconds: 8 });
+  await page.getByRole('button', { name: 'Nivel 1: Primera nota' }).click();
+  await page.locator('.clock', { hasText: /^[1-6]\./ }).waitFor();
+  await page.getByRole('button', { name: '⏸ Pausa' }).click();
+  await page.locator('.status', { hasText: 'En pausa' }).waitFor();
+  const frozen = await page.locator('.clock').innerText();
+  await page.waitForTimeout(1500);
+  assert.equal(await page.locator('.clock').innerText(), frozen);
+  await page.getByRole('button', { name: '▶️ Seguir' }).click();
+  await page.locator('.status', { hasText: 'Escucha' }).waitFor();
+  assert.match(await page.locator('.clock').innerText(), /^0\.0 s/);
+});
+
 test('funciona sin conexión', async (page, context) => {
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
