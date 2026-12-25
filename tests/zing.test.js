@@ -5,7 +5,7 @@ import { brightness, cleanliness } from '../js/timbre.js';
 import { tipsFor } from '../js/coach.js';
 import { detectPitch } from '../js/pitch.js';
 import { centsOff, midiToFreq, noteName } from '../js/music.js';
-import { scoreNote, starsFor } from '../js/scoring.js';
+import { scoreNote, starsFor, failedNotes } from '../js/scoring.js';
 import { LEVELS, buildNotes, buildPhrases, getLevel } from '../js/levels.js';
 import {
   freshState, recordSession, activity, streak, isUnlocked, noteStats, hardestNotes, sanitize, rankFor,
@@ -221,4 +221,9 @@ test('los niveles al azar no repiten la nota anterior ni se cuelgan', () => {
     const notes = buildNotes(getLevel(11), { low: 50, high: 57 }, rng);
     assert.ok(notes.every((n, i) => n >= 50 && n <= 57 && n !== notes[i - 1]), String(notes));
   }
+});
+
+test('el repaso junta solo las notas falladas, sin repetir', () => {
+  const r = (midi, score, held = 5, voiced = true) => ({ midi, score, held, voiced });
+  assert.deepEqual(failedNotes([r(60, 90), r(62, 50), r(62, 40), r(64, 90, 2), r(65, 0, 0, false)], 5), [62, 64, 65]);
 });

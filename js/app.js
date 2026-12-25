@@ -1,7 +1,7 @@
 import { openMic, closeMic, readPitch, readTimbre, playNote, stopNote } from './audio.js';
 import { centsOff, freqToMidi, noteName } from './music.js';
 import { LEVELS, getLevel, buildPhrases, customLevel } from './levels.js';
-import { scoreNote, holdScore } from './scoring.js';
+import { scoreNote, holdScore, failedNotes } from './scoring.js';
 import { createHold, toleranceFor, SECONDS, PHRASE_SECONDS } from './hold.js';
 import {
   freshState, sanitize, recordSession, rankFor, streak, sungToday, isUnlocked,
@@ -355,7 +355,7 @@ async function play(what) {
   onLeave = null;
   const summary = recordSession(state, level.id, results);
   save();
-  resultScreen(level, results, summary);
+  resultScreen(level, results, summary, target);
 }
 
 /** Dibuja la traza de la voz; la franja verde es la zona afinada. */
@@ -389,8 +389,9 @@ function draw(canvas, trace, tolerance) {
   }
 }
 
-function resultScreen(level, results, summary) {
+function resultScreen(level, results, summary, target) {
   closeMic();
+  const failed = failedNotes(results, target);
   show(null,
     el('div.card.center', {},
       el('h2', {}, level.name),
@@ -409,6 +410,8 @@ function resultScreen(level, results, summary) {
       el('span', { title: 'Lo que tardaste en afinar' }, r.entry === null ? '🎯 —' : `🎯 ${secs(r.entry)}`),
       el('span', { style: `color:${scoreColor(r.score)}` }, String(r.score)),
     ))),
+    failed.length > 0 && button(`🔁 Repasar solo lo que falló (${failed.map(noteName).join(', ')})`,
+      () => play(customLevel('Repaso', failed))),
     el('div.row', {}, button('Repetir', () => play(level.id || level)), button('Continuar', levelsScreen, '.primary')),
   );
 }

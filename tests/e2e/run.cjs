@@ -251,6 +251,18 @@ test('tocar una nota del mapa la pone a practicar', async (page) => {
   await page.getByRole('heading', { name: 'Practicar La3' }).waitFor();
 });
 
+test('repasar solo las notas falladas', async (page) => {
+  await seed(page, { range: { low: 60, high: 67 } }); // pide notas que el La3 simulado no alcanza
+  await page.getByRole('button', { name: 'Nivel 1: Primera nota' }).click();
+  for (let i = 0; i < 8; i++) {
+    if (await page.getByRole('button', { name: 'Continuar' }).count()) break;
+    await page.waitForTimeout(3000);
+    await page.getByRole('button', { name: 'Saltar ›' }).click({ timeout: 2000 }).catch(() => {});
+  }
+  await page.getByRole('button', { name: /Repasar solo lo que falló/ }).click();
+  await page.getByRole('heading', { name: 'Repaso' }).waitFor();
+});
+
 test('funciona sin conexión', async (page, context) => {
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();

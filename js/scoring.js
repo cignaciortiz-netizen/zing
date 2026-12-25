@@ -33,3 +33,7 @@ export function scoreNote(cents, tolerance) {
 export const holdScore = (score, held, target) => Math.round(score * Math.min(1, held / target));
 
 export const starsFor = (score) => (score >= 88 ? 3 : score >= 75 ? 2 : score >= 60 ? 1 : 0);
+
+/** Notas que conviene repetir: sin voz, bajo 75 puntos o sin completar el tiempo. Sin repetidas. */
+export const failedNotes = (results, target) =>
+  [...new Set(results.filter((r) => !r.voiced || r.score < 75 || r.held < target - 0.05).map((r) => r.midi))];
