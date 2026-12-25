@@ -8,7 +8,7 @@ import {
   noteStats, hardestNotes, fullSessions, activity, ACHIEVEMENTS, DAILY_GOAL,
 } from './progress.js';
 import { keepAwake } from './wake.js';
-import { tipsFor } from './coach.js';
+import { tipsFor, restTip } from './coach.js';
 import { WARMUP } from './warmup.js';
 
 const KEY = 'zing-state';
@@ -89,6 +89,7 @@ window.addEventListener('popstate', () => {
   if (nav.hidden) levelsScreen();
 });
 
+let sungSeconds = 0; // tiempo cantando desde el último aviso de descanso
 let interruptions = 0; // veces que la app pasó a segundo plano
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
@@ -391,6 +392,7 @@ async function play(what) {
       const cents = p ? centsOff(p.freq, midi, state.anyOctave) : null;
       if (p) {
         voiced += dt;
+        sungSeconds += dt;
         // El ataque no se puntúa.
         if (voiced > settle) samples.push(cents);
       }
@@ -462,12 +464,15 @@ function draw(canvas, trace, tolerance) {
 function resultScreen(level, results, summary, target, assisted) {
   closeMic();
   const failed = failedNotes(results, target);
+  const rest = restTip(sungSeconds);
+  if (rest) sungSeconds = 0;
   show(null,
     el('div.card.center', {},
       el('h2', {}, level.name),
       !assisted && level.id > 0 && el('div.bigstars', {}, starText(summary.stars)),
       el('div.bignote', { style: `color:${scoreColor(summary.score)}` }, String(summary.score)),
       el('p', {}, `+${summary.xp} XP`),
+      rest && el('p.unlock', {}, rest),
       tipsFor(results).map((tip) => el('p', {}, `💡 ${tip}`)),
       summary.records.map((r) => el('p.unlock', {}, `🏅 Récord de aguante en ${noteName(r.midi)}: ${secs(r.held)}`)),
       summary.unlocked && el('p.unlock', {}, `🔓 Desbloqueaste: ${getLevel(summary.unlocked).name}`),

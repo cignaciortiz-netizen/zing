@@ -33,3 +33,10 @@ export function tipsFor(results) {
   if (!tips.length) tips.push('Buen centro y nota estable. Para subir la exigencia, prueba más segundos o margen Experto.');
   return tips.slice(0, 3);
 }
+
+export const REST_AFTER = 10 * 60; // segundos de práctica antes de sugerir una pausa
+
+/** Cuidado vocal: aviso de descanso, o null si todavía no toca. */
+export const restTip = (seconds) => (seconds >= REST_AFTER
+  ? `💧 Llevas ${Math.round(seconds / 60)} minutos cantando: toma agua y descansa la voz unos 5 minutos. Si duele o quedas ronco, para por hoy.`
+  : null);

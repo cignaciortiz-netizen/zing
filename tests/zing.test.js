@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHold, toleranceFor } from '../js/hold.js';
 import { brightness, cleanliness } from '../js/timbre.js';
-import { tipsFor } from '../js/coach.js';
+import { tipsFor, restTip, REST_AFTER } from '../js/coach.js';
 import { detectPitch } from '../js/pitch.js';
 import { centsOff, midiToFreq, noteName } from '../js/music.js';
 import { scoreNote, starsFor, failedNotes } from '../js/scoring.js';
@@ -243,4 +243,9 @@ test('récord de aguante solo al superar la marca anterior', () => {
   assert.deepEqual(recordSession(s, 1, [r(3)], day(1)).records, []);
   assert.deepEqual(recordSession(s, 1, [r(3.1)], day(1)).records, []);
   assert.deepEqual(recordSession(s, 1, [r(5), r(4)], day(2)).records, [{ midi: 60, held: 5 }]);
+});
+
+test('sugiere descansar tras 10 minutos cantando', () => {
+  assert.equal(restTip(REST_AFTER - 1), null);
+  assert.match(restTip(REST_AFTER), /10 minutos/);
 });
