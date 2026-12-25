@@ -1,6 +1,6 @@
 import { openMic, closeMic, readPitch, readTimbre, playNote, stopNote } from './audio.js';
 import { centsOff, freqToMidi, noteName } from './music.js';
-import { LEVELS, getLevel, buildPhrases } from './levels.js';
+import { LEVELS, getLevel, buildPhrases, customLevel } from './levels.js';
 import { scoreNote, holdScore } from './scoring.js';
 import { createHold, toleranceFor, SECONDS, PHRASE_SECONDS } from './hold.js';
 import {
@@ -211,11 +211,12 @@ async function micForThisScreen() {
   return ok && from === run;
 }
 
-async function play(levelId) {
+/** @param {number|object} what id de nivel, 0 para refuerzo, o un nivel armado al vuelo */
+async function play(what) {
   if (!state.range) return calibrate();
   if (!(await micForThisScreen())) return;
 
-  const level = levelId ? getLevel(levelId) : reinforcementLevel();
+  const level = typeof what === 'object' ? what : what ? getLevel(what) : reinforcementLevel();
   const phrases = buildPhrases(level, state.range);
   const notes = phrases.flat();
   const results = [];
@@ -408,7 +409,7 @@ function resultScreen(level, results, summary) {
       el('span', { title: 'Lo que tardaste en afinar' }, r.entry === null ? '🎯 —' : `🎯 ${secs(r.entry)}`),
       el('span', { style: `color:${scoreColor(r.score)}` }, String(r.score)),
     ))),
-    el('div.row', {}, button('Repetir', () => play(level.id)), button('Continuar', levelsScreen, '.primary')),
+    el('div.row', {}, button('Repetir', () => play(level.id || level)), button('Continuar', levelsScreen, '.primary')),
   );
 }
 
@@ -642,7 +643,13 @@ function statsScreen() {
     el('div.two', {}, list('💪 Te salen mejor', ranked.slice(0, half)), list('🧗 Te cuestan más', ranked.slice(ranked.length - half).reverse())),
     el('div.card', {},
       el('strong', {}, 'Mapa de tu voz (de grave a agudo)'),
-      el('div.heat', {}, stats.map((s) => el('div', { style: `background:${scoreColor(s.score)}` }, el('b', {}, noteName(s.midi)), el('span', {}, String(s.score))))),
+      el('div.heat', {}, stats.map((s) => el('button', {
+        type: 'button',
+        style: `background:${scoreColor(s.score)}`,
+        'aria-label': `Practicar ${noteName(s.midi)}, puntaje ${s.score}`,
+        onclick: () => play(customLevel(`Practicar ${noteName(s.midi)}`, [s.midi, s.midi, s.midi])),
+      }, el('b', {}, noteName(s.midi)), el('span', {}, String(s.score))))),
+      el('p', {}, 'Toca una nota para practicarla.'),
     ),
     el('div.card', {},
       el('strong', {}, 'Detalle por nota'),

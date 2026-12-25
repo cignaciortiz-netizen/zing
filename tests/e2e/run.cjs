@@ -240,6 +240,17 @@ test('el botón atrás vuelve a Niveles sin salir de la app', async (page) => {
   await page.waitForFunction(() => !history.state?.zing);
 });
 
+test('tocar una nota del mapa la pone a practicar', async (page) => {
+  await seed(page, { notes: { 57: { count: 2, bias: 0, best: 1, first: [50], recent: [50, 50] } } });
+  await nav(page, 'stats');
+  await page.getByRole('button', { name: /Practicar La3/ }).click();
+  await page.getByRole('heading', { name: 'Practicar La3' }).waitFor();
+  assert.equal(await page.locator('.dots span').count(), 3);
+  await page.getByRole('button', { name: 'Continuar' }).waitFor({ timeout: 60000 });
+  await page.getByRole('button', { name: 'Repetir' }).click();
+  await page.getByRole('heading', { name: 'Practicar La3' }).waitFor();
+});
+
 test('funciona sin conexión', async (page, context) => {
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();

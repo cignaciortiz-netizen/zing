@@ -63,3 +63,6 @@ export function buildNotes(level, range, rng = Math.random) {
   const once = level.patterns.flat().map((step) => root + step);
   return Array.from({ length: level.reps ?? 1 }, () => once).flat();
 }
+
+/** Ejercicio libre con notas fijas (sin estrellas). */
+export const customLevel = (name, notes) => ({ id: 0, name, notes, tolerance: 35 });
