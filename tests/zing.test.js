@@ -236,3 +236,11 @@ test('con nota guía no hay estrellas ni cambian las notas', () => {
   assert.equal(s.history[0].partial, true);
   assert.ok(s.xp > 0);
 });
+
+test('récord de aguante solo al superar la marca anterior', () => {
+  const s = freshState();
+  const r = (held) => ({ ...result(60, 80), held });
+  assert.deepEqual(recordSession(s, 1, [r(3)], day(1)).records, []);
+  assert.deepEqual(recordSession(s, 1, [r(3.1)], day(1)).records, []);
+  assert.deepEqual(recordSession(s, 1, [r(5), r(4)], day(2)).records, [{ midi: 60, held: 5 }]);
+});

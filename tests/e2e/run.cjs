@@ -289,6 +289,16 @@ test('nota guía: se puede encender y la sesión cuenta como práctica', async (
   assert.deepEqual(s.notes, {});
 });
 
+test('avisa un récord de aguante', async (page) => {
+  await seed(page, { notes: { 57: { count: 2, bias: 0, best: 1, first: [50], recent: [50, 50] } } });
+  await page.getByRole('button', { name: 'Nivel 1: Primera nota' }).click();
+  await page.getByRole('button', { name: 'Continuar' }).waitFor({ timeout: 60000 });
+  await page.getByText('Récord de aguante en La3: 3.0 s').waitFor();
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await nav(page, 'stats');
+  await page.getByText('Tu mayor aguante').waitFor();
+});
+
 test('funciona sin conexión', async (page, context) => {
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();

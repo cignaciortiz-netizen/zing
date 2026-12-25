@@ -441,6 +441,7 @@ function resultScreen(level, results, summary, target, assisted) {
       el('div.bignote', { style: `color:${scoreColor(summary.score)}` }, String(summary.score)),
       el('p', {}, `+${summary.xp} XP`),
       tipsFor(results).map((tip) => el('p', {}, `💡 ${tip}`)),
+      summary.records.map((r) => el('p.unlock', {}, `🏅 Récord de aguante en ${noteName(r.midi)}: ${secs(r.held)}`)),
       summary.unlocked && el('p.unlock', {}, `🔓 Desbloqueaste: ${getLevel(summary.unlocked).name}`),
       summary.achievements.map((a) => el('p.unlock', {}, `${a.icon} Logro: ${a.name}`)),
       assisted && el('p', {}, '🎧 Con nota guía es práctica: no suma estrellas ni cambia tus estadísticas.'),
@@ -658,6 +659,11 @@ function calendar() {
   );
 }
 
+function bestHold(stats) {
+  const top = stats.reduce((a, b) => (b.best > a.best ? b : a));
+  return top.best > 0 && el('div.card', {}, el('strong', {}, '🏅 Tu mayor aguante'), el('p', {}, `${secs(top.best)} en ${noteName(top.midi)}`));
+}
+
 function statsScreen() {
   closeMic();
   const stats = noteStats(state);
@@ -679,6 +685,7 @@ function statsScreen() {
 
   show('stats',
     calendar(),
+    bestHold(stats),
     el('div.card', {},
       el('strong', {}, 'Puntaje por sesión'),
       chart(sessions),

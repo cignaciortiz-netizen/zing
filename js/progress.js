@@ -93,13 +93,20 @@ export const ACHIEVEMENTS = [
  */
 export function recordSession(state, levelId, results, now = new Date(), { partial = false, assisted = false } = {}) {
   const sung = results.filter((r) => r.voiced);
-  if (!sung.length) return { score: 0, stars: 0, xp: 0, unlocked: null, achievements: [] };
+  if (!sung.length) return { score: 0, stars: 0, xp: 0, unlocked: null, achievements: [], records: [] };
 
   // Las notas sin voz bajan el puntaje del nivel, pero no cuentan como "nota difícil".
   const score = Math.round(results.reduce((a, r) => a + r.score, 0) / results.length);
   const today = dayKey(now);
 
   partial ||= assisted;
+
+  // Récord de aguante: superar por 0,2 s o más tu mejor marca en una nota ya cantada.
+  const records = new Map();
+  for (const r of assisted ? [] : sung) {
+    const old = state.notes[r.midi]?.best;
+    if (old > 0 && r.held >= old + 0.2 && r.held > (records.get(r.midi) ?? 0)) records.set(r.midi, r.held);
+  }
   for (const r of assisted ? [] : sung) {
     const n = (state.notes[r.midi] ??= { count: 0, total: 0, bias: 0, best: 0, first: [], recent: [] });
     n.count++;
@@ -129,7 +136,7 @@ export function recordSession(state, levelId, results, now = new Date(), { parti
   const achievements = ACHIEVEMENTS.filter((a) => !state.achievements[a.id] && a.test(state, { results, today }));
   for (const a of achievements) state.achievements[a.id] = today;
 
-  return { score, stars, xp, unlocked, achievements };
+  return { score, stars, xp, unlocked, achievements, records: [...records].map(([midi, held]) => ({ midi, held })) };
 }
 
 const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
