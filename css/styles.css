@@ -48,6 +48,8 @@ p { margin: 6px 0; color: var(--muted); }
   cursor: pointer;
 }
 summary { cursor: pointer; font-weight: 600; }
+summary.row { list-style: none; font-weight: 400; padding: 4px 0; }
+.result canvas { background: var(--bg); }
 .actions { margin-bottom: 14px; gap: 10px; }
 .controls .btn { padding: 11px 10px; white-space: nowrap; flex: 1; }
 @media (max-width: 380px) { .controls .btn { font-size: 14px; padding: 11px 6px; } }

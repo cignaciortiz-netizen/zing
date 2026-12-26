@@ -57,6 +57,11 @@ test('nivel 1 completo y desbloqueo', async (page) => {
   await page.getByRole('button', { name: 'Continuar' }).waitFor({ timeout: 60000 });
   await page.screenshot({ path: path.join(OUT, 'resultado.png'), fullPage: true });
   await page.getByText('💡').first().waitFor();
+  await page.locator('.result summary').first().click();
+  await page.waitForFunction(() => {
+    const c = document.querySelector('.result[open] canvas');
+    return c && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v === 255);
+  });
   const s = await saved(page);
   assert.equal(s.stars[1], 3);
   await page.getByRole('button', { name: /Siguiente nivel ▶️ Puntería/ }).waitFor();

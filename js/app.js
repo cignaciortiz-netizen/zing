@@ -424,7 +424,7 @@ async function play(what) {
 
     silence();
     const s = scoreNote(samples, tolerance);
-    const r = { midi, ...s, entry, held: current.best, score: current.done ? s.score : holdScore(s.score, current.best, target) };
+    const r = { midi, ...s, trace, tolerance, entry, held: current.best, score: current.done ? s.score : holdScore(s.score, current.best, target) };
     results.push(r);
     dots.children[i].style.background = r.voiced ? scoreColor(r.score) : '#555';
     big.style.color = r.voiced ? scoreColor(r.score) : '';
@@ -473,6 +473,25 @@ function draw(canvas, trace, tolerance) {
   }
 }
 
+/** Fila del resultado; al tocarla muestra cómo se movió tu voz en esa nota. */
+function noteRow(r) {
+  const canvas = el('canvas', { width: 600, height: 240, 'aria-label': `Curva de ${noteName(r.midi)}` });
+  return el('details.result', {
+    ontoggle: (e) => {
+      // Toda la nota comprimida al ancho del gráfico (que muestra 150 puntos).
+      const step = Math.max(1, r.trace.length / 150);
+      if (e.target.open) draw(canvas, Array.from({ length: Math.min(150, r.trace.length) }, (_, i) => r.trace[Math.floor(i * step)]), r.tolerance);
+    },
+  },
+  el('summary.row', {},
+    el('strong', {}, noteName(r.midi)),
+    el('span', {}, r.voiced ? `${r.bias > 0 ? '+' : ''}${r.bias} cents` : 'sin voz'),
+    el('span', { title: 'Tiempo sostenido' }, `⏱ ${secs(r.held)}`),
+    el('span', { title: 'Lo que tardaste en afinar' }, r.entry === null ? '🎯 —' : `🎯 ${secs(r.entry)}`),
+    el('span', { style: `color:${scoreColor(r.score)}` }, String(r.score)),
+  ), canvas);
+}
+
 function resultScreen(level, results, summary, target, assisted) {
   closeMic();
   const failed = failedNotes(results, target);
@@ -495,13 +514,7 @@ function resultScreen(level, results, summary, target, assisted) {
       assisted && el('p', {}, '🎧 Con nota guía es práctica: no suma estrellas ni cambia tus estadísticas.'),
       !assisted && level.id > 0 && summary.stars === 0 && el('p', {}, 'Necesitas 60 puntos para pasar. ¡Otra vez!'),
     ),
-    el('div.card', {}, el('p', {}, '⏱ tiempo sostenido · 🎯 lo que tardaste en afinar'), results.map((r) => el('div.row', {},
-      el('strong', {}, noteName(r.midi)),
-      el('span', {}, r.voiced ? `${r.bias > 0 ? '+' : ''}${r.bias} cents` : 'sin voz'),
-      el('span', { title: 'Tiempo sostenido' }, `⏱ ${secs(r.held)}`),
-      el('span', { title: 'Lo que tardaste en afinar' }, r.entry === null ? '🎯 —' : `🎯 ${secs(r.entry)}`),
-      el('span', { style: `color:${scoreColor(r.score)}` }, String(r.score)),
-    ))),
+    el('div.card', {}, el('p', {}, '⏱ tiempo sostenido · 🎯 lo que tardaste en afinar. Toca una nota para ver su curva.'), results.map(noteRow)),
     failed.length > 0 && button(`🔁 Repasar solo lo que falló (${failed.map(noteName).join(', ')})`,
       () => play(customLevel('Repaso', failed))),
     next && button(`Siguiente nivel ▶️ ${next.name}`, () => play(next.id), '.primary.wide'),
