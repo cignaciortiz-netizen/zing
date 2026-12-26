@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHold, toleranceFor } from '../js/hold.js';
 import { brightness, cleanliness } from '../js/timbre.js';
 import { dailyLevel, claimDaily } from '../js/daily.js';
+import { intervalStats, intervalName } from '../js/intervals.js';
 import { tipsFor, restTip, addPractice, REST_AFTER } from '../js/coach.js';
 import { detectPitch } from '../js/pitch.js';
 import { centsOff, midiToFreq, noteName } from '../js/music.js';
@@ -278,4 +279,14 @@ test('un descanso reinicia la cuenta de práctica', () => {
   assert.equal(p.seconds, 600);
   addPractice(p, 1, 1_060_000 + 6 * 60 * 1000);
   assert.equal(p.seconds, 1);
+});
+
+test('estadísticas de saltos, del más difícil al más fácil', () => {
+  const s = freshState();
+  const r = (interval, score) => ({ ...result(60, score), interval });
+  for (let i = 0; i < 2; i++) recordSession(s, 13, [r(0, 90), r(4, 90), r(-1, 40)], day(1));
+  assert.deepEqual(intervalStats(s.intervals), [{ steps: -1, score: 40 }, { steps: 4, score: 90 }]);
+  assert.match(intervalName(-1), /⬇️ Medio tono/);
+  assert.deepEqual(sanitize(JSON.parse(JSON.stringify(s))).intervals, s.intervals);
+  assert.deepEqual(sanitize({ intervals: { x: [1], 0: [2], 4: 'a' } }).intervals, {});
 });

@@ -3,6 +3,7 @@
 
 import { LEVELS, getLevel } from './levels.js';
 import { starsFor } from './scoring.js';
+import { recordIntervals } from './intervals.js';
 import { SECONDS, PHRASE_SECONDS, MARGINS, TEMPOS } from './hold.js';
 
 export const DAILY_GOAL = 20; // notas cantadas por día
@@ -21,6 +22,7 @@ export const freshState = () => ({
   stars: {}, // nivel -> 0..3
   notes: {}, // midi -> {count, total, bias, best, first:[], recent:[]}
   history: [], // {at, day, level, score, sung}
+  intervals: {}, // semitonos del salto -> puntajes recientes
   achievements: {}, // id -> fecha
   daily: null, // último día en que se ganó el reto
 });
@@ -119,6 +121,8 @@ export function recordSession(state, levelId, results, now = new Date(), { parti
     n.recent = [...n.recent, r.score].slice(-RECENT);
   }
 
+  if (!assisted) recordIntervals(state.intervals, results);
+
   const stars = levelId && !partial ? starsFor(score) : 0;
   const before = state.stars[levelId] ?? 0;
   const newStars = Math.max(0, stars - before);
@@ -185,6 +189,10 @@ export function sanitize(raw) {
   for (const l of LEVELS) {
     const v = raw.stars?.[l.id];
     if ([1, 2, 3].includes(v)) s.stars[l.id] = v;
+  }
+  for (const [steps, list] of Object.entries(raw.intervals ?? {})) {
+    const scores = nums(list).slice(-RECENT);
+    if (/^-?([1-9]|[1-3]\d)$/.test(steps) && scores.length) s.intervals[steps] = scores;
   }
   for (const [midi, n] of Object.entries(raw.notes ?? {})) {
     const recent = nums(n?.recent);

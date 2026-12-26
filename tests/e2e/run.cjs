@@ -84,6 +84,9 @@ test('control de voz por frases', async (page) => {
     await page.waitForTimeout(1500);
   }
   await page.getByRole('button', { name: 'Continuar' }).waitFor({ timeout: 30000 });
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await nav(page, 'stats');
+  await page.getByText(/Tus saltos|Completa un nivel/).first().waitFor();
 });
 
 test('refuerzo, progreso y afinador', async (page) => {
@@ -95,6 +98,7 @@ test('refuerzo, progreso y afinador', async (page) => {
   await nav(page, 'stats');
   await page.getByText('Mapa de tu voz').waitFor();
   assert.equal(await page.locator('.calendar div').count(), 14);
+  await page.getByText('Practica en Control de voz').waitFor();
   await page.getByText('Tu última sesión vs. la primera').waitFor();
   assert.ok(await page.locator('.scroll').evaluate((e) => e.scrollWidth <= e.clientWidth), 'la tabla se corta');
   await page.screenshot({ path: path.join(OUT, 'progreso.png'), fullPage: true });

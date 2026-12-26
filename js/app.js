@@ -7,6 +7,7 @@ import {
   freshState, sanitize, recordSession, rankFor, streak, sungToday, isUnlocked,
   noteStats, hardestNotes, fullSessions, activity, dayKey, ACHIEVEMENTS, DAILY_GOAL,
 } from './progress.js';
+import { intervalName, intervalStats } from './intervals.js';
 import { keepAwake } from './wake.js';
 import { tipsFor, restTip, addPractice } from './coach.js';
 import { WARMUP } from './warmup.js';
@@ -424,7 +425,7 @@ async function play(what) {
 
     silence();
     const s = scoreNote(samples, tolerance);
-    const r = { midi, ...s, trace, tolerance, entry, held: current.best, score: current.done ? s.score : holdScore(s.score, current.best, target) };
+    const r = { midi, interval: j ? midi - phrase[j - 1] : 0, ...s, trace, tolerance, entry, held: current.best, score: current.done ? s.score : holdScore(s.score, current.best, target) };
     results.push(r);
     dots.children[i].style.background = r.voiced ? scoreColor(r.score) : '#555';
     big.style.color = r.voiced ? scoreColor(r.score) : '';
@@ -733,6 +734,15 @@ function bestHold(stats) {
   return top.best > 0 && el('div.card', {}, el('strong', {}, '🏅 Tu mayor aguante'), el('p', {}, `${secs(top.best)} en ${noteName(top.midi)}`));
 }
 
+function jumps() {
+  const list = intervalStats(state.intervals);
+  return el('div.card', {},
+    el('strong', {}, '🏓 Tus saltos (del más difícil al más fácil)'),
+    list.length
+      ? list.map((s) => el('div.row', {}, el('span', {}, intervalName(s.steps)), el('span', { style: `color:${scoreColor(s.score)}` }, String(s.score))))
+      : el('p', {}, 'Practica en Control de voz y aquí verás qué saltos te cuestan.'));
+}
+
 function statsScreen() {
   closeMic();
   const stats = noteStats(state);
@@ -773,6 +783,7 @@ function statsScreen() {
       }, el('b', {}, noteName(s.midi)), el('span', {}, String(s.score))))),
       el('p', {}, 'Toca una nota para practicarla.'),
     ),
+    jumps(),
     el('div.card', {},
       el('strong', {}, 'Detalle por nota'),
       el('div.scroll', {}, el('table', {},
