@@ -352,7 +352,8 @@ test('cabe en la pantalla de un celular', async (page) => {
 
   let failed = 0;
   const only = process.argv[2];
-  for (const { name, fn } of scenarios.filter((s) => !only || s.name.includes(only))) {
+  const queue = scenarios.filter((s) => !only || s.name.includes(only));
+  const runOne = async ({ name, fn }) => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ['microphone'] });
     const page = await context.newPage();
     page.setDefaultTimeout(15000);
@@ -371,7 +372,11 @@ test('cabe en la pantalla de un celular', async (page) => {
       console.log(`FAIL ${name}\n     ${e.message.split('\n')[0]} ${errors.join(' | ')}`);
     }
     await context.close();
-  }
+  };
+  // Varios escenarios a la vez: cada uno en su propio contexto.
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    while (queue.length) await runOne(queue.shift());
+  }));
   await browser.close();
   server.close();
   console.log(failed ? `${failed} con error` : 'todo ok');
