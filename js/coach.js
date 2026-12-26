@@ -40,3 +40,12 @@ export const REST_AFTER = 10 * 60; // segundos de práctica antes de sugerir una
 export const restTip = (seconds) => (seconds >= REST_AFTER
   ? `💧 Llevas ${Math.round(seconds / 60)} minutos cantando: toma agua y descansa la voz unos 5 minutos. Si duele o quedas ronco, para por hoy.`
   : null);
+
+const BREAK = 5 * 60 * 1000; // ms sin cantar que cuentan como descanso
+
+/** Suma práctica continua; tras un descanso de 5 minutos la cuenta parte de cero. */
+export function addPractice(practice, seconds, now) {
+  if (now - practice.last > BREAK) practice.seconds = 0;
+  practice.seconds += seconds;
+  practice.last = now;
+}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHold, toleranceFor } from '../js/hold.js';
 import { brightness, cleanliness } from '../js/timbre.js';
 import { dailyLevel, claimDaily } from '../js/daily.js';
-import { tipsFor, restTip, REST_AFTER } from '../js/coach.js';
+import { tipsFor, restTip, addPractice, REST_AFTER } from '../js/coach.js';
 import { detectPitch } from '../js/pitch.js';
 import { centsOff, midiToFreq, noteName } from '../js/music.js';
 import { scoreNote, starsFor, failedNotes } from '../js/scoring.js';
@@ -269,4 +269,13 @@ test('el refuerzo no pide notas fuera del rango actual', () => {
   for (let i = 0; i < 2; i++) recordSession(s, 0, [result(40, 10), result(60, 50)], day(1));
   s.range = { low: 55, high: 67 };
   assert.deepEqual(hardestNotes(s).map((n) => n.midi), [60]);
+});
+
+test('un descanso reinicia la cuenta de práctica', () => {
+  const p = { seconds: 0, last: 0 };
+  addPractice(p, 300, 1_000_000);
+  addPractice(p, 300, 1_060_000);
+  assert.equal(p.seconds, 600);
+  addPractice(p, 1, 1_060_000 + 6 * 60 * 1000);
+  assert.equal(p.seconds, 1);
 });

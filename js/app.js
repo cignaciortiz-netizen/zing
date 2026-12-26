@@ -8,7 +8,7 @@ import {
   noteStats, hardestNotes, fullSessions, activity, dayKey, ACHIEVEMENTS, DAILY_GOAL,
 } from './progress.js';
 import { keepAwake } from './wake.js';
-import { tipsFor, restTip } from './coach.js';
+import { tipsFor, restTip, addPractice } from './coach.js';
 import { WARMUP } from './warmup.js';
 import { dailyLevel, claimDaily, DAILY_BONUS } from './daily.js';
 
@@ -91,7 +91,7 @@ window.addEventListener('popstate', () => {
   if (nav.hidden) levelsScreen();
 });
 
-let sungSeconds = 0; // tiempo cantando desde el último aviso de descanso
+const practice = { seconds: 0, last: 0 }; // canto continuo, para sugerir descanso
 let interruptions = 0; // veces que la app pasó a segundo plano
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
@@ -401,7 +401,7 @@ async function play(what) {
       const cents = p ? centsOff(p.freq, midi, state.anyOctave) : null;
       if (p) {
         voiced += dt;
-        sungSeconds += dt;
+        addPractice(practice, dt, Date.now());
         // El ataque no se puntúa.
         if (voiced > settle) samples.push(cents);
       }
@@ -476,8 +476,8 @@ function resultScreen(level, results, summary, target, assisted) {
   const failed = failedNotes(results, target);
   const after = level.id > 0 && getLevel(level.id + 1);
   const next = after && !after.first && isUnlocked(state, after.id) ? after : null;
-  const rest = restTip(sungSeconds);
-  if (rest) sungSeconds = 0;
+  const rest = restTip(practice.seconds);
+  if (rest) practice.seconds = 0;
   show(null,
     el('div.card.center', {},
       el('h2', {}, level.name),
