@@ -15,7 +15,7 @@ import { WARMUP } from './warmup.js';
 import { dailyLevel, claimDaily, DAILY_BONUS } from './daily.js';
 
 const KEY = 'zing-state';
-const VERSION = '8 (25 dic)';
+const VERSION = '9 (26 dic)';
 const main = document.querySelector('main');
 const announcer = document.getElementById('announcer');
 

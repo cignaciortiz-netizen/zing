@@ -393,6 +393,11 @@ test('cabe en la pantalla de un celular', async (page) => {
     assert.ok(extra <= 0, `${tab}: sobran ${extra}px`);
   }
   await nav(page, 'levels');
+  await page.getByRole('button', { name: /Control de voz/ }).click();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'Control de voz se desborda');
+  await page.screenshot({ path: path.join(OUT, 'angosto.png'), fullPage: true });
+  await page.getByRole('button', { name: /Camino/ }).click();
+  await nav(page, 'levels');
   await page.getByRole('button', { name: 'Nivel 1: Primera nota' }).click();
   await page.locator('.controls').waitFor();
   const heights = await page.locator('.controls .btn').evaluateAll((b) => b.map((x) => x.offsetHeight));

@@ -45,5 +45,24 @@ Revisión final: Niveles más compacto, botones del ejercicio en una línea y el
 - Nota guía con audífonos reales: falta ver si el volumen acompaña sin tapar tu voz.
 - Botón "atrás" probado en Chromium, no con el gesto de iPhone.
 
+## Noche 3 (26 de diciembre de 2026)
+
+1. Error: al pausar mientras sonaba una frase, las notas siguientes igual sonaban.
+2. Niveles más claro: botón "Seguir", exigencia plegable y refuerzo en una línea.
+3. Botón "Siguiente nivel" en el resultado.
+4. Error: el refuerzo podía pedir notas fuera de tu rango actual.
+5. Error: el aviso de descanso sumaba práctica anterior a una pausa larga.
+6. Velocidad de las frases (lenta, normal, rápida).
+7. Curva de tu voz en cada nota del resultado.
+8. Estadísticas de qué saltos te cuestan.
+9. Arma tu propio ejercicio de saltos.
+10. Medidor de vibrato en el Afinador.
+
+Además, las pruebas de navegador corren en paralelo.
+
+### No probado
+- Voz real, celulares reales y Safari/iPhone.
+- El vibrato solo con señales calculadas: falta verlo con una voz real.
+
 ## Pendientes
 - "Enséñale tu voz" (grabar ejemplos etiquetados): esperando que el usuario lo pida.
