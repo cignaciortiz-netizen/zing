@@ -56,6 +56,7 @@ summary.row { list-style: none; font-weight: 400; padding: 4px 0; }
 .actions { margin-bottom: 14px; gap: 10px; }
 .controls .btn { padding: 11px 10px; white-space: nowrap; flex: 1; }
 @media (max-width: 380px) { .controls .btn { font-size: 14px; padding: 11px 6px; } }
+.btn.wide { display: block; width: 100%; margin-bottom: 14px; }
 .btn.primary { background: var(--accent); }
 .btn.danger { background: transparent; color: #ff7b7b; padding-left: 0; }
 

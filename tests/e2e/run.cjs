@@ -347,6 +347,8 @@ test('Niveles: seguir donde quedaste y ajustar la exigencia', async (page) => {
   await page.getByText('⚙️ Exigencia: 6 s').waitFor();
   assert.equal((await saved(page)).seconds, 6);
   await page.screenshot({ path: path.join(OUT, 'niveles.png') });
+  const seguir = await page.getByRole('button', { name: /Seguir:/ }).boundingBox();
+  assert.ok(seguir.width > 340, `"Seguir" debe ocupar el ancho: ${seguir.width}`);
   await page.getByRole('button', { name: '▶️ Seguir: Puntería' }).click();
   await page.getByRole('heading', { name: 'Puntería' }).waitFor();
 });
