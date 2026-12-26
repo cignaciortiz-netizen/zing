@@ -47,6 +47,7 @@ p { margin: 6px 0; color: var(--muted); }
   font-weight: 600;
   cursor: pointer;
 }
+summary { cursor: pointer; font-weight: 600; }
 .actions { margin-bottom: 14px; gap: 10px; }
 .controls .btn { padding: 11px 10px; white-space: nowrap; flex: 1; }
 @media (max-width: 380px) { .controls .btn { font-size: 14px; padding: 11px 6px; } }

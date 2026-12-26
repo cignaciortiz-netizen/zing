@@ -31,6 +31,7 @@ const hud = document.querySelector('header');
 
 let state = load();
 let track = 'camino'; // sección visible en Niveles
+let showSettings = false;
 let run = 0; // cada pantalla nueva invalida los bucles de audio de la anterior
 
 function load() {
@@ -139,12 +140,15 @@ function levelsScreen() {
   closeMic();
   const today = sungToday(state);
   const hard = hardestNotes(state);
+  // El primer nivel abierto que todavía no tiene estrellas.
+  const next = state.range && LEVELS.find((l) => l.track === track && isUnlocked(state, l.id) && !state.stars[l.id]);
   show('levels',
     !state.range && el('div.card.cta', {},
       el('h2', {}, 'Antes de empezar'),
       el('p', {}, 'Midamos tu rango para que los ejercicios queden cómodos para tu voz. Son 10 segundos.'),
       button('Medir mi voz', calibrate, '.primary'),
     ),
+    next && button(`▶️ Seguir: ${next.name}`, () => play(next.id), '.primary.wide'),
     el('div.card', {},
       el('div.row', {}, el('strong', {}, 'Meta de hoy'), el('span', {}, `${Math.min(today, DAILY_GOAL)}/${DAILY_GOAL} notas${today >= DAILY_GOAL ? ' ✅' : ''}`)),
       bar(today / DAILY_GOAL),
@@ -153,12 +157,8 @@ function levelsScreen() {
       button('🫁 Calentar (1 min)', warmupScreen),
       button(state.daily === dayKey() ? '🗓️ Reto cumplido ✅' : `🗓️ Reto del día +${DAILY_BONUS} XP`, () => play(dailyLevel(dayKey()))),
     ),
+    hard.length > 0 && button(`🎯 Refuerzo: ${hard.map((n) => noteName(n.midi)).join(', ')}`, () => play(0), '.wide'),
     difficulty(),
-    hard.length > 0 && el('div.card', {},
-      el('strong', {}, 'Refuerzo'),
-      el('p', {}, `Tus notas más difíciles: ${hard.map((n) => noteName(n.midi)).join(', ')}`),
-      button('Entrenarlas', () => play(0), '.primary'),
-    ),
     el('div.tracks', {}, [['camino', '🗺️ Camino'], ['control', '🏓 Control de voz']].map(([id, label]) =>
       button(label, () => { track = id; levelsScreen(); }, track === id ? '.primary' : ''))),
     el('ol.path', {}, LEVELS.filter((l) => l.track === track).map((l, i) => {
@@ -214,8 +214,11 @@ function difficulty() {
         save();
       },
     }, options.map(([value, text]) => el('option', { value, selected: state[key] === value }, text))));
-  return el('div.card', {},
-    el('strong', {}, 'Tu exigencia'),
+  const margins = { suave: 'Suave', exigente: 'Exigente', experto: 'Experto' };
+  const summary = () => `⚙️ Exigencia: ${track === 'control' ? state.phraseSeconds : state.seconds} s por nota · ${margins[state.margin]}`;
+  const title = el('summary', {}, summary());
+  return el('details.card', { open: showSettings, ontoggle: (e) => (showSettings = e.target.open), onchange: () => (title.textContent = summary()) },
+    title,
     track === 'control'
       ? pick('phraseSeconds', 'Sostener cada nota de la frase', PHRASE_SECONDS.map((s) => [s, `${s} segundos`]))
       : pick('seconds', 'Sostener cada nota', SECONDS.map((s) => [s, `${s} segundos`])),

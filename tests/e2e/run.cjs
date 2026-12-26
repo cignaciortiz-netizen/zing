@@ -83,7 +83,7 @@ test('control de voz por frases', async (page) => {
 test('refuerzo, progreso y afinador', async (page) => {
   const notes = { 57: { count: 4, bias: 0, best: 3, first: [40, 40], recent: [40, 40] }, 59: { count: 3, bias: 0, best: 3, first: [90], recent: [90, 90] } };
   await seed(page, { notes, history: [{ at: 1, day: '2026-01-01', level: 1, score: 50, sung: 5 }, { at: 2, day: '2026-01-02', level: 1, score: 80, sung: 5 }] });
-  await page.getByRole('button', { name: 'Entrenarlas' }).click();
+  await page.getByRole('button', { name: /Refuerzo:/ }).click();
   await page.getByRole('heading', { name: 'Refuerzo' }).waitFor();
   await page.getByRole('button', { name: '✕ Salir' }).click();
   await nav(page, 'stats');
@@ -327,6 +327,17 @@ test('pausa mientras suena la frase: no sigue sonando', async (page) => {
   assert.equal(await page.locator('.phrase .on').innerText(), await page.locator('.phrase span').first().innerText());
   await page.getByRole('button', { name: '▶️ Seguir' }).click();
   await page.locator('.status', { hasText: 'Tu turno' }).or(page.locator('.status', { hasText: /Sube|Baja|Ahí/ })).first().waitFor();
+});
+
+test('Niveles: seguir donde quedaste y ajustar la exigencia', async (page) => {
+  await seed(page, { stars: { 1: 2 } });
+  await page.getByText('⚙️ Exigencia: 3 s').click();
+  await page.getByRole('combobox', { name: 'Sostener cada nota' }).selectOption('6');
+  await page.getByText('⚙️ Exigencia: 6 s').waitFor();
+  assert.equal((await saved(page)).seconds, 6);
+  await page.screenshot({ path: path.join(OUT, 'niveles.png') });
+  await page.getByRole('button', { name: '▶️ Seguir: Puntería' }).click();
+  await page.getByRole('heading', { name: 'Puntería' }).waitFor();
 });
 
 test('funciona sin conexión', async (page, context) => {
