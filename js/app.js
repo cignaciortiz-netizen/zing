@@ -319,6 +319,7 @@ async function play(what) {
     const single = phrase.length === 1;
     status.textContent = single ? '👂 Escucha…' : '👂 Escucha la frase completa…';
     for (let k = 0; k < phrase.length; k++) {
+      if (paused) break;
       mark(k);
       big.textContent = noteName(phrase[k]);
       playNote(phrase[k], single ? 2 : 1.2);
@@ -352,21 +353,6 @@ async function play(what) {
     let elapsed = 0, entry = null; // cuánto tardas en afinar por primera vez
     if (!replay) status.textContent = '🎤 Sigue con la próxima';
     while (!current.done && !skip) {
-      if (replay) {
-        replay = false;
-        silence();
-        hold.reset();
-        tick(0, current.best);
-        if (!(await listenTo(phrase))) return;
-        mark(j);
-        big.textContent = noteName(midi);
-        status.textContent = phrase.length > 1 ? `🎤 Tu turno: parte en ${noteName(midi)}` : '🎤 ¡Canta y sostén!';
-        say(`Tu turno: ${noteName(midi)}`);
-        last = performance.now();
-        continue;
-      }
-      await frame();
-      if (mine !== run) return;
       if (paused) {
         status.textContent = '⏸ En pausa';
         silence();
@@ -376,6 +362,22 @@ async function play(what) {
         last = performance.now();
         continue;
       }
+      if (replay) {
+        replay = false;
+        silence();
+        hold.reset();
+        tick(0, current.best);
+        if (!(await listenTo(phrase))) return;
+        if (paused) continue; // se volverá a escuchar al seguir
+        mark(j);
+        big.textContent = noteName(midi);
+        status.textContent = phrase.length > 1 ? `🎤 Tu turno: parte en ${noteName(midi)}` : '🎤 ¡Canta y sostén!';
+        say(`Tu turno: ${noteName(midi)}`);
+        last = performance.now();
+        continue;
+      }
+      await frame();
+      if (mine !== run) return;
       if (seen !== interruptions) {
         // Volviste tras bloquear o cambiar de app: se escucha de nuevo y la cuenta parte de cero.
         seen = interruptions;

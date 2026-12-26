@@ -316,6 +316,19 @@ test('reto del día abre con 4 frases', async (page) => {
   assert.equal(await page.locator('.phrase span').count(), 3);
 });
 
+test('pausa mientras suena la frase: no sigue sonando', async (page) => {
+  await seed(page);
+  await page.getByRole('button', { name: /Control de voz/ }).click();
+  await page.getByRole('button', { name: 'Nivel 1: Ida y vuelta' }).click();
+  await page.locator('.status', { hasText: 'Escucha' }).waitFor();
+  await page.getByRole('button', { name: '⏸ Pausa' }).click();
+  await page.waitForTimeout(3500);
+  assert.equal(await page.locator('.status').innerText(), '⏸ En pausa');
+  assert.equal(await page.locator('.phrase .on').innerText(), await page.locator('.phrase span').first().innerText());
+  await page.getByRole('button', { name: '▶️ Seguir' }).click();
+  await page.locator('.status', { hasText: 'Tu turno' }).or(page.locator('.status', { hasText: /Sube|Baja|Ahí/ })).first().waitFor();
+});
+
 test('funciona sin conexión', async (page, context) => {
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
