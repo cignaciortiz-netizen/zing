@@ -4,6 +4,7 @@ import { createHold, toleranceFor } from '../js/hold.js';
 import { brightness, cleanliness } from '../js/timbre.js';
 import { dailyLevel, claimDaily } from '../js/daily.js';
 import { intervalStats, intervalName } from '../js/intervals.js';
+import { vibrato } from '../js/vibrato.js';
 import { tipsFor, restTip, addPractice, REST_AFTER } from '../js/coach.js';
 import { detectPitch } from '../js/pitch.js';
 import { centsOff, midiToFreq, noteName } from '../js/music.js';
@@ -296,4 +297,14 @@ test('el ejercicio armado respeta los saltos elegidos', () => {
   assert.deepEqual(buildPhrases(builtLevel({ steps: [4], back: false }), { low: 48, high: 64 }, () => 0), [[48, 52]]);
   assert.deepEqual(sanitize({ custom: { steps: [3, 3, 99, 'x'], back: true } }).custom, { steps: [3], back: true });
   assert.deepEqual(sanitize({ custom: { steps: [] } }).custom, freshState().custom);
+});
+
+test('mide el vibrato y no lo inventa en notas rectas o que se deslizan', () => {
+  const take = (fn) => Array.from({ length: 120 }, (_, i) => ({ time: i / 60, cents: 6000 + fn(i / 60) }));
+  const v = vibrato(take((t) => 40 * Math.sin(2 * Math.PI * 5.5 * t)));
+  assert.ok(Math.abs(v.rate - 5.5) < 0.3, String(v.rate));
+  assert.ok(Math.abs(v.extent - 40) < 5, String(v.extent));
+  assert.equal(vibrato(take(() => 0)), null);
+  assert.equal(vibrato(take((t) => 60 * t)), null);
+  assert.equal(vibrato(take(() => 0).slice(0, 20)), null);
 });

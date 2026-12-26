@@ -105,6 +105,7 @@ test('refuerzo, progreso y afinador', async (page) => {
   await nav(page, 'tuner');
   await page.getByRole('button', { name: 'Activar micrófono' }).click();
   await page.locator('.bignote', { hasText: 'La3' }).waitFor();
+  await page.getByText('Nota recta').waitFor();
   await page.getByRole('button', { name: '1. Grabar base' }).click();
   await page.getByText('Base lista').waitFor({ timeout: 30000 });
   await page.getByRole('button', { name: '2. Grabar intento' }).click();

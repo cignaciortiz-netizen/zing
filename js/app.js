@@ -8,6 +8,7 @@ import {
   noteStats, hardestNotes, fullSessions, activity, dayKey, ACHIEVEMENTS, DAILY_GOAL,
 } from './progress.js';
 import { intervalName, intervalStats } from './intervals.js';
+import { vibrato } from './vibrato.js';
 import { keepAwake } from './wake.js';
 import { tipsFor, restTip, addPractice } from './coach.js';
 import { WARMUP } from './warmup.js';
@@ -641,6 +642,7 @@ function setRange(low, high) {
 async function tunerScreen() {
   const big = el('div.bignote.huge', {}, '—');
   const status = el('p.status', {}, 'Canta cualquier nota');
+  const vibratoText = el('p', {}, 'Sostén una nota para ver tu vibrato.');
   const canvas = el('canvas', { width: 600, height: 240 });
   const start = button('Activar micrófono', listen, '.primary');
   const takes = [null, null]; // [base, intento]
@@ -677,7 +679,7 @@ async function tunerScreen() {
       + `Sonido: ${say(clean, 'más limpio', 'con más aire o menos estable')} (${signed(clean)}).`;
   }
 
-  show('tuner', el('div.card.center', {}, el('h2', {}, 'Afinador libre'), big, status, canvas, start,
+  show('tuner', el('div.card.center', {}, el('h2', {}, 'Afinador libre'), big, status, vibratoText, canvas, start,
     el('p', {}, 'Aquí no se guarda nada: es para explorar tu voz.')), timbre);
   const mine = run;
 
@@ -687,6 +689,7 @@ async function tunerScreen() {
     start.hidden = true;
     timbre.hidden = false;
     const trace = [];
+    let recent = [], shownAt = 0; // últimos 2 s de tono, para el vibrato
     let seen = interruptions;
     while (mine === run) {
       await frame();
@@ -716,6 +719,16 @@ async function tunerScreen() {
         trace.push(null);
       }
       if (trace.length > 150) trace.shift();
+
+      const time = performance.now() / 1000;
+      if (p) recent.push({ time, cents: freqToMidi(p.freq) * 100 });
+      else recent = [];
+      recent = recent.filter((s) => time - s.time <= 2);
+      if (p && time - shownAt > 0.5 && recent.length && time - recent[0].time > 1.2) {
+        shownAt = time;
+        const v = vibrato(recent);
+        vibratoText.textContent = v ? `〰️ Vibrato: ${v.rate.toFixed(1)} por segundo, ±${Math.round(v.extent)} cents` : '➖ Nota recta (sin vibrato claro)';
+      }
       draw(canvas, trace, 20);
     }
   }
