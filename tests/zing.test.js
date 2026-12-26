@@ -8,7 +8,7 @@ import { tipsFor, restTip, addPractice, REST_AFTER } from '../js/coach.js';
 import { detectPitch } from '../js/pitch.js';
 import { centsOff, midiToFreq, noteName } from '../js/music.js';
 import { scoreNote, starsFor, failedNotes } from '../js/scoring.js';
-import { LEVELS, buildNotes, buildPhrases, getLevel } from '../js/levels.js';
+import { LEVELS, buildNotes, buildPhrases, getLevel, builtLevel } from '../js/levels.js';
 import {
   freshState, recordSession, activity, streak, isUnlocked, noteStats, hardestNotes, sanitize, rankFor,
 } from '../js/progress.js';
@@ -289,4 +289,11 @@ test('estadísticas de saltos, del más difícil al más fácil', () => {
   assert.match(intervalName(-1), /⬇️ Medio tono/);
   assert.deepEqual(sanitize(JSON.parse(JSON.stringify(s))).intervals, s.intervals);
   assert.deepEqual(sanitize({ intervals: { x: [1], 0: [2], 4: 'a' } }).intervals, {});
+});
+
+test('el ejercicio armado respeta los saltos elegidos', () => {
+  assert.deepEqual(builtLevel({ steps: [7, 2], back: true }).patterns, [[0, 2, 0], [0, 7, 0]]);
+  assert.deepEqual(buildPhrases(builtLevel({ steps: [4], back: false }), { low: 48, high: 64 }, () => 0), [[48, 52]]);
+  assert.deepEqual(sanitize({ custom: { steps: [3, 3, 99, 'x'], back: true } }).custom, { steps: [3], back: true });
+  assert.deepEqual(sanitize({ custom: { steps: [] } }).custom, freshState().custom);
 });

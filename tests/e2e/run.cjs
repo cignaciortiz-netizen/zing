@@ -362,6 +362,18 @@ test('velocidad de las frases', async (page) => {
   assert.ok(Date.now() - t0 < 2600, 'la frase rápida debe durar ~1,6 s');
 });
 
+test('armar mi propio ejercicio', async (page) => {
+  await seed(page);
+  await page.getByRole('button', { name: /Control de voz/ }).click();
+  for (const name of ['Do-Re', 'Do-Fa', 'Do-Sol']) await page.getByRole('button', { name, exact: true }).click();
+  await page.getByRole('checkbox', { name: /Volver a la base/ }).check();
+  await page.screenshot({ path: path.join(OUT, 'armar.png'), fullPage: true });
+  await page.getByRole('button', { name: /Practicar mi ejercicio/ }).click();
+  await page.getByRole('heading', { name: 'Mi ejercicio' }).waitFor();
+  assert.equal(await page.locator('.dots span').count(), 3);
+  assert.deepEqual((await saved(page)).custom, { steps: [4], back: true });
+});
+
 test('funciona sin conexión', async (page, context) => {
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();

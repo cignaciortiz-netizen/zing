@@ -1,6 +1,6 @@
 import { openMic, closeMic, readPitch, readTimbre, playNote, stopNote, startGuide, stopGuide } from './audio.js';
 import { centsOff, freqToMidi, noteName } from './music.js';
-import { LEVELS, getLevel, buildPhrases, customLevel } from './levels.js';
+import { LEVELS, getLevel, buildPhrases, customLevel, builtLevel } from './levels.js';
 import { scoreNote, holdScore, failedNotes } from './scoring.js';
 import { createHold, toleranceFor, SECONDS, PHRASE_SECONDS, TEMPOS } from './hold.js';
 import {
@@ -173,6 +173,36 @@ function levelsScreen() {
         ),
       );
     })),
+    track === 'control' && builder(),
+  );
+}
+
+/* ---------- Arma tu ejercicio ---------- */
+
+const STEPS = ['', 'Do#', 'Re', 'Re#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si', 'Do’'];
+
+function builder() {
+  const { custom } = state;
+  const start = button('▶️ Practicar mi ejercicio', () => play(builtLevel(state.custom)), '.primary');
+  const chips = STEPS.slice(1).map((name, i) => {
+    const step = i + 1;
+    const chip = el('button.chip', { type: 'button', 'aria-pressed': custom.steps.includes(step), onclick: () => {
+      const on = !custom.steps.includes(step);
+      custom.steps = on ? [...custom.steps, step] : custom.steps.filter((s) => s !== step);
+      chip.setAttribute('aria-pressed', on);
+      start.disabled = !custom.steps.length;
+      save();
+    } }, `Do-${name}`);
+    return chip;
+  });
+  start.disabled = !custom.steps.length;
+  return el('div.card', {},
+    el('strong', {}, '🛠️ Arma tu ejercicio'),
+    el('p', {}, 'Elige los saltos. “Do” es una nota base cómoda para tu voz.'),
+    el('div.chips', {}, chips),
+    el('label.row', {}, 'Volver a la base (Do-Mi-Do)',
+      el('input', { type: 'checkbox', checked: custom.back, onchange: (e) => { custom.back = e.target.checked; save(); } })),
+    start,
   );
 }
 

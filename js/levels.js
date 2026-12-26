@@ -66,3 +66,9 @@ export function buildNotes(level, range, rng = Math.random) {
 
 /** Ejercicio libre con notas fijas (sin estrellas). */
 export const customLevel = (name, notes) => ({ id: 0, name, notes, tolerance: 35 });
+
+/** Ejercicio armado por ti: desde la base a cada salto elegido (y, si quieres, de vuelta). */
+export const builtLevel = ({ steps, back }) => ({
+  id: 0, echo: true, name: 'Mi ejercicio', tolerance: 28,
+  patterns: [...steps].sort((a, b) => a - b).map((s) => (back ? [0, s, 0] : [0, s])),
+});

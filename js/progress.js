@@ -23,6 +23,7 @@ export const freshState = () => ({
   notes: {}, // midi -> {count, total, bias, best, first:[], recent:[]}
   history: [], // {at, day, level, score, sung}
   intervals: {}, // semitonos del salto -> puntajes recientes
+  custom: { steps: [2, 4, 5, 7], back: false }, // tu ejercicio armado
   achievements: {}, // id -> fecha
   daily: null, // último día en que se ganó el reto
 });
@@ -190,6 +191,8 @@ export function sanitize(raw) {
     const v = raw.stars?.[l.id];
     if ([1, 2, 3].includes(v)) s.stars[l.id] = v;
   }
+  const steps = [...new Set(nums(raw.custom?.steps))].filter((n) => Number.isInteger(n) && n >= 1 && n <= 12);
+  if (steps.length) s.custom = { steps, back: raw.custom.back === true };
   for (const [steps, list] of Object.entries(raw.intervals ?? {})) {
     const scores = nums(list).slice(-RECENT);
     if (/^-?([1-9]|[1-3]\d)$/.test(steps) && scores.length) s.intervals[steps] = scores;

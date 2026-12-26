@@ -50,6 +50,9 @@ p { margin: 6px 0; color: var(--muted); }
 summary { cursor: pointer; font-weight: 600; }
 summary.row { list-style: none; font-weight: 400; padding: 4px 0; }
 .result canvas { background: var(--bg); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.chip { background: var(--line); color: var(--text); border: 0; border-radius: 99px; padding: 8px 12px; font: inherit; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--accent); font-weight: 700; }
 .actions { margin-bottom: 14px; gap: 10px; }
 .controls .btn { padding: 11px 10px; white-space: nowrap; flex: 1; }
 @media (max-width: 380px) { .controls .btn { font-size: 14px; padding: 11px 6px; } }
