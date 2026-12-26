@@ -2,7 +2,7 @@ import { openMic, closeMic, readPitch, readTimbre, playNote, stopNote, startGuid
 import { centsOff, freqToMidi, noteName } from './music.js';
 import { LEVELS, getLevel, buildPhrases, customLevel } from './levels.js';
 import { scoreNote, holdScore, failedNotes } from './scoring.js';
-import { createHold, toleranceFor, SECONDS, PHRASE_SECONDS } from './hold.js';
+import { createHold, toleranceFor, SECONDS, PHRASE_SECONDS, TEMPOS } from './hold.js';
 import {
   freshState, sanitize, recordSession, rankFor, streak, sungToday, isUnlocked,
   noteStats, hardestNotes, fullSessions, activity, dayKey, ACHIEVEMENTS, DAILY_GOAL,
@@ -210,7 +210,7 @@ function difficulty() {
   const pick = (key, label, options) => el('label.row', {}, label,
     el('select', {
       onchange: (e) => {
-        state[key] = key === 'margin' ? e.target.value : Number(e.target.value);
+        state[key] = key === 'margin' || key === 'tempo' ? e.target.value : Number(e.target.value);
         save();
       },
     }, options.map(([value, text]) => el('option', { value, selected: state[key] === value }, text))));
@@ -222,6 +222,7 @@ function difficulty() {
     track === 'control'
       ? pick('phraseSeconds', 'Sostener cada nota de la frase', PHRASE_SECONDS.map((s) => [s, `${s} segundos`]))
       : pick('seconds', 'Sostener cada nota', SECONDS.map((s) => [s, `${s} segundos`])),
+    track === 'control' && pick('tempo', 'Velocidad de la frase', [['lenta', 'Lenta'], ['normal', 'Normal'], ['rapida', 'Rápida']]),
     pick('margin', 'Margen de afinación', [['suave', 'Suave'], ['exigente', 'Exigente'], ['experto', 'Experto']]),
     el('p', {}, 'Solo cuenta el tiempo seguido dentro de la zona verde. No avanzas hasta completarlo.'),
   );
@@ -325,8 +326,9 @@ async function play(what) {
       if (paused) break;
       mark(k);
       big.textContent = noteName(phrase[k]);
-      playNote(phrase[k], single ? 2 : 1.2);
-      await sleep(single ? 2200 : 1300); // no medir mientras suena la referencia
+      const length = single ? 2 : TEMPOS[state.tempo];
+      playNote(phrase[k], length);
+      await sleep(length * 1000 + (single ? 200 : 100)); // no medir mientras suena la referencia
       if (mine !== run) return false;
     }
     return true;

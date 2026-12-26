@@ -341,6 +341,18 @@ test('Niveles: seguir donde quedaste y ajustar la exigencia', async (page) => {
   await page.getByRole('heading', { name: 'Puntería' }).waitFor();
 });
 
+test('velocidad de las frases', async (page) => {
+  await seed(page);
+  await page.getByRole('button', { name: /Control de voz/ }).click();
+  await page.getByText('⚙️ Exigencia').click();
+  await page.getByRole('combobox', { name: 'Velocidad de la frase' }).selectOption('rapida');
+  assert.equal((await saved(page)).tempo, 'rapida');
+  const t0 = Date.now();
+  await page.getByRole('button', { name: 'Nivel 1: Ida y vuelta' }).click();
+  await page.locator('.status', { hasText: 'Tu turno' }).or(page.locator('.status', { hasText: /Sube|Baja|Ahí/ })).first().waitFor();
+  assert.ok(Date.now() - t0 < 2600, 'la frase rápida debe durar ~1,6 s');
+});
+
 test('funciona sin conexión', async (page, context) => {
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();

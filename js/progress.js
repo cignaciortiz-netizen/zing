@@ -3,7 +3,7 @@
 
 import { LEVELS, getLevel } from './levels.js';
 import { starsFor } from './scoring.js';
-import { SECONDS, PHRASE_SECONDS, MARGINS } from './hold.js';
+import { SECONDS, PHRASE_SECONDS, MARGINS, TEMPOS } from './hold.js';
 
 export const DAILY_GOAL = 20; // notas cantadas por día
 const MAX_HISTORY = 500;
@@ -16,6 +16,7 @@ export const freshState = () => ({
   seconds: 5, // cuánto hay que sostener cada nota
   phraseSeconds: 3, // lo mismo, dentro de una frase de Control de voz
   margin: 'exigente',
+  tempo: 'normal', // velocidad de las frases
   xp: 0,
   stars: {}, // nivel -> 0..3
   notes: {}, // midi -> {count, total, bias, best, first:[], recent:[]}
@@ -178,6 +179,7 @@ export function sanitize(raw) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(raw.daily)) s.daily = raw.daily;
   if (SECONDS.includes(raw.seconds)) s.seconds = raw.seconds;
   if (PHRASE_SECONDS.includes(raw.phraseSeconds)) s.phraseSeconds = raw.phraseSeconds;
+  if (Object.hasOwn(TEMPOS, raw.tempo)) s.tempo = raw.tempo;
   if (Object.hasOwn(MARGINS, raw.margin)) s.margin = raw.margin;
   s.xp = Math.max(0, num(raw.xp));
   for (const l of LEVELS) {
