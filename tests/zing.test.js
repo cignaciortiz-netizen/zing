@@ -263,3 +263,10 @@ test('el reto es igual todo el día, cabe en el rango y premia una vez', () => {
   assert.equal(claimDaily(s, 90, '2026-12-25'), 0);
   assert.equal(sanitize(JSON.parse(JSON.stringify(s))).daily, '2026-12-25');
 });
+
+test('el refuerzo no pide notas fuera del rango actual', () => {
+  const s = freshState();
+  for (let i = 0; i < 2; i++) recordSession(s, 0, [result(40, 10), result(60, 50)], day(1));
+  s.range = { low: 55, high: 67 };
+  assert.deepEqual(hardestNotes(s).map((n) => n.midi), [60]);
+});

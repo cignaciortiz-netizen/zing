@@ -160,9 +160,9 @@ export function noteStats(state) {
     .sort((a, b) => a.midi - b.midi);
 }
 
-/** Las notas que más cuestan (con al menos 2 intentos). */
+/** Las notas que más cuestan (con al menos 2 intentos) y que siguen dentro de tu rango. */
 export const hardestNotes = (state, n = 3) =>
-  noteStats(state).filter((s) => s.count >= 2).sort((a, b) => a.score - b.score).slice(0, n);
+  noteStats(state).filter((s) => s.count >= 2 && (!state.range || (s.midi >= state.range.low && s.midi <= state.range.high))).sort((a, b) => a.score - b.score).slice(0, n);
 
 /** Lee un respaldo y descarta todo lo que no tenga la forma esperada. */
 export function sanitize(raw) {
