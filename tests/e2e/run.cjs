@@ -59,6 +59,7 @@ test('nivel 1 completo y desbloqueo', async (page) => {
   await page.getByText('💡').first().waitFor();
   const s = await saved(page);
   assert.equal(s.stars[1], 3);
+  await page.getByRole('button', { name: /Siguiente nivel ▶️ Puntería/ }).waitFor();
   await page.getByRole('button', { name: 'Continuar' }).click();
   assert.ok(await page.getByRole('button', { name: 'Nivel 2: Puntería' }).isEnabled());
 });

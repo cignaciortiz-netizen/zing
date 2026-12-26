@@ -474,6 +474,8 @@ function draw(canvas, trace, tolerance) {
 function resultScreen(level, results, summary, target, assisted) {
   closeMic();
   const failed = failedNotes(results, target);
+  const after = level.id > 0 && getLevel(level.id + 1);
+  const next = after && !after.first && isUnlocked(state, after.id) ? after : null;
   const rest = restTip(sungSeconds);
   if (rest) sungSeconds = 0;
   show(null,
@@ -500,7 +502,8 @@ function resultScreen(level, results, summary, target, assisted) {
     ))),
     failed.length > 0 && button(`🔁 Repasar solo lo que falló (${failed.map(noteName).join(', ')})`,
       () => play(customLevel('Repaso', failed))),
-    el('div.row', {}, button('Repetir', () => play(level.id || level)), button('Continuar', levelsScreen, '.primary')),
+    next && button(`Siguiente nivel ▶️ ${next.name}`, () => play(next.id), '.primary.wide'),
+    el('div.row', {}, button('Repetir', () => play(level.id || level)), button('Continuar', levelsScreen, next ? '' : '.primary')),
   );
 }
 
